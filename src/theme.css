@@ -1,0 +1,46 @@
+/* =====================================================================
+   titiknol creative — sistem desain "Darkroom"
+   Terinspirasi kamar gelap fotografi: hitam hangat, kertas foto (bone),
+   dan satu aksen "safelight" (merah-jingga lampu kamar gelap).
+   Font: Ortica (display, collletttivo, OFL) + Manrope (teks & UI).
+   Semua warna di CSS lain merujuk token di bawah ini.
+   ===================================================================== */
+@font-face { font-family: 'Ortica'; src: url('/fonts/ortica/OrticaLinear-Light.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Ortica'; src: url('/fonts/ortica/OrticaLinear-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Ortica'; src: url('/fonts/ortica/OrticaLinear-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Ortica Angular'; src: url('/fonts/ortica/OrticaAngular-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  /* netral hangat */
+  --c-ink: #0E0D0C;        --c-ink-rgb: 14 13 12;
+  --c-ink-2: #161513;      --c-ink-2-rgb: 22 21 19;
+  --c-ink-3: #1F1D1A;      --c-ink-3-rgb: 31 29 26;
+  --c-line: #2A2824;
+  --c-line-2: #3B3833;
+  --c-bone: #EEEAE3;       --c-bone-rgb: 238 234 227;
+  --c-paper: #E6E2DA;      --c-paper-rgb: 230 226 218;
+  --c-stone: #A9A297;      --c-stone-rgb: 169 162 151;
+  --c-stone-2: #7B756C;
+  /* aksen safelight */
+  --c-accent: #B9482E;     --c-accent-rgb: 185 72 46;     /* latar tombol (teks bone, 4.9:1) */
+  --c-accent-hover: #CC5636;
+  --c-accent-soft: #E58A6E; --c-accent-soft-rgb: 229 138 110; /* teks aksen di latar gelap (7.4:1) */
+  /* status */
+  --c-ok: #7FC49A; --c-warn: #E3B061; --c-err: #EE8A7A;
+
+  --f-display: 'Ortica', 'Iowan Old Style', Georgia, serif;
+  --f-sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'Manrope Variable', 'Manrope', ui-monospace, monospace;
+
+  --r-sm: 6px; --r-md: 12px; --r-lg: 20px; --r-pill: 999px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+
+  font-family: var(--f-sans);
+  color: var(--c-bone);
+  background: var(--c-ink);
+}
+body { font-family: var(--f-sans); background: var(--c-ink); color: var(--c-bone); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--c-accent); color: var(--c-bone); }
+
+/* Judul serif display di seluruh aplikasi */
+.font-display { font-family: var(--f-display); font-weight: 300; letter-spacing: -0.02em; }

@@ -1,0 +1,67 @@
+.studio-smooth-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  color: var(--studio-champagne, #e5c9a1);
+  transition: opacity .16s ease-out, visibility .16s;
+}
+
+.studio-smooth-cursor[data-visible] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.studio-smooth-cursor-point {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: calc(9px - var(--trail-index) * 1px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px #20141a4d;
+  opacity: calc(.94 - var(--trail-index) * .13);
+}
+
+.studio-smooth-cursor-point:first-child {
+  width: 24px;
+  border: 1px solid currentColor;
+  background: transparent;
+  box-shadow: 0 0 0 1px #20141a66;
+}
+
+.studio-smooth-cursor-point:first-child::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  scale: .74;
+  transition: opacity .2s ease, scale .24s ease-out;
+}
+
+.studio-smooth-cursor[data-interactive] .studio-smooth-cursor-point:first-child::after {
+  opacity: .62;
+  scale: 1;
+}
+
+@media (any-hover: none), (any-pointer: coarse) {
+  .studio-smooth-cursor {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-smooth-cursor,
+  .studio-smooth-cursor-point:first-child::after {
+    transition: none;
+  }
+
+  .studio-smooth-cursor-point:not(:first-child) {
+    display: none;
+  }
+}

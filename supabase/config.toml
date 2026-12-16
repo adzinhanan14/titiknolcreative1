@@ -1,0 +1,13 @@
+# Konfigurasi Edge Functions. Webhook Midtrans tidak membawa JWT Supabase,
+# jadi verifikasinya memakai signature Midtrans; send-notifications memakai x-cron-secret.
+[functions.midtrans-webhook]
+verify_jwt = false
+
+[functions.send-notifications]
+verify_jwt = false
+
+[functions.create-payment]
+verify_jwt = true
+
+[functions.refund-payment]
+verify_jwt = true
