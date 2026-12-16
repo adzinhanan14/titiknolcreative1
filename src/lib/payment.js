@@ -19,6 +19,17 @@ export function loadSnap() {
 }
 
 /**
+ * Cadangan webhook: minta server mengecek status tagihan pending langsung ke Midtrans
+ * dan menerapkannya. Aman dipanggil berulang (idempoten). Mengembalikan { changed, results }.
+ */
+export async function syncPayment(bookingId) {
+  const { data, error } = await supabase.functions.invoke('sync-payment', { body: { booking_id: bookingId } });
+  if (error) throw new Error(await fnError(error));
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+/**
  * Buat tagihan di server (nominal dihitung server) lalu buka popup Midtrans Snap.
  * kind: 'initial' (DP / lunas awal) | 'settlement' (pelunasan sisa DP)
  * Status pesanan TIDAK diubah dari sini — hanya webhook Midtrans yang boleh mengubahnya.

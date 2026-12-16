@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.refund-payment]
 verify_jwt = true
+
+[functions.sync-payment]
+verify_jwt = true

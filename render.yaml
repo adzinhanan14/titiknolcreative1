@@ -1,0 +1,40 @@
+# Render Blueprint — situs titiknol creative (React + Vite, static site)
+# Nilai env VITE_* diisi di Render (sync: false), tidak disimpan di repo.
+# Rahasia server (Midtrans server key, service role, email) TETAP di Supabase Edge Function secrets.
+services:
+  - type: web
+    runtime: static
+    name: titiknol-creative
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_MIDTRANS_CLIENT_KEY
+        sync: false
+      - key: VITE_MIDTRANS_IS_PRODUCTION
+        value: "false"
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /fonts/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    routes:
+      # SPA: semua URL (mis. /dashboard, /booking/:id) dilayani index.html, React Router yang menangani
+      - type: rewrite
+        source: /*
+        destination: /index.html

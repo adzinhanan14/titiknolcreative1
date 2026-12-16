@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle } from 'lucide-react';
 import { fetchBooking, cancelBooking, requestCancellation, rupiah, hhmm, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED } from '../lib/api';
-import { startPayment } from '../lib/payment';
+import { startPayment, syncPayment } from '../lib/payment';
 import { useSettings } from '../lib/useSettings';
 
 function useCountdown(deadline, active, onEnd) {
@@ -42,16 +42,41 @@ export default function BookingDetail() {
   const load = useCallback(() => fetchBooking(id).then((d) => { setB(d); return d; }).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
 
-  // Status hanya berubah lewat webhook Midtrans → setelah bayar, cek ulang beberapa kali sampai berubah.
+  // Status diubah oleh webhook Midtrans; sebagai cadangan, server juga diminta mengecek
+  // status langsung ke Midtrans (sync-payment) setiap beberapa detik sampai berubah.
   const waitForChange = useCallback(async (prev) => {
     setSyncing(true);
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 3000));
+      if (i % 2 === 0) await syncPayment(id).catch(() => {});
       const d = await load();
       if (d && (d.status !== prev.status || d.payment_status !== prev.payment_status)) break;
     }
     setSyncing(false);
   }, [load]);
+
+  // Tombol "Cek status pembayaran": tanya langsung ke Midtrans lewat server.
+  const checkStatus = useCallback(async () => {
+    if (!b) return;
+    setSyncing(true); setError(''); setInfo('');
+    try {
+      const r = await syncPayment(b.id);
+      const d = await load();
+      if (r?.changed) setInfo('Pembayaran terkonfirmasi.');
+      else if (d?.status === 'pending') setInfo('Belum ada pembayaran yang diterima Midtrans untuk tagihan ini.');
+    } catch (e) { setError(e.message); }
+    finally { setSyncing(false); }
+  }, [b, load]);
+
+  // Saat halaman dibuka dan ada tagihan menunggu, cek sekali ke Midtrans (mis. kembali setelah transfer VA).
+  const autoSync = useRef(false);
+  useEffect(() => {
+    if (!b || autoSync.current) return;
+    const hasPendingBill = (b.payments || []).some((p) => p.status === 'pending');
+    if (!hasPendingBill || !['pending', 'confirmed'].includes(b.status)) return;
+    autoSync.current = true;
+    syncPayment(b.id).then((r) => { if (r?.changed) load(); }).catch(() => {});
+  }, [b, load]);
 
   const pending = b?.status === 'pending';
   const left = useCountdown(b?.payment_deadline, pending, load);
@@ -129,6 +154,11 @@ export default function BookingDetail() {
           {PAYMENT_ENABLED
             ? <button className="btn-primary" onClick={() => pay('initial')} disabled={busy}>{busy ? 'Membuka pembayaran…' : `Bayar ${b.payment_scheme === 'dp' ? 'DP' : 'lunas'} ${rupiah(b.payment_scheme === 'dp' ? dp : total)}`}</button>
             : <p className="bk-muted">Pembayaran online belum diaktifkan di server ini. Hubungi admin studio sebelum waktu habis.</p>}
+          {PAYMENT_ENABLED && payments.some((p) => p.status === 'pending') && (
+            <button type="button" className="btn-secondary bk-check" onClick={checkStatus} disabled={syncing}>
+              {syncing ? 'Mengecek…' : 'Sudah bayar? Cek status pembayaran'}
+            </button>
+          )}
         </section>
       )}
 

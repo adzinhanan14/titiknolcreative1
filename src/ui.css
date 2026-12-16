@@ -241,3 +241,5 @@
   .auth-page::before { position: sticky; top: 0; height: 100vh; align-self: start; }
   .auth-page::after { position: sticky; bottom: 0; }
 }
+.bk-pay-card .bk-check { margin: 0 0 0 10px; }
+@media (max-width: 560px) { .bk-pay-card .bk-check { margin: 12px 0 0; width: 100%; } }
