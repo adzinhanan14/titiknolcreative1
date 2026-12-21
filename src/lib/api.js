@@ -9,9 +9,18 @@ export const waLink = (number, text) =>
   `https://wa.me/${String(number || "").replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
 export const rupiah = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+// Harga normal hanya ditampilkan (dicoret) bila lebih tinggi dari harga promo.
+export const wasPrice = (p) => (Number(p?.original_price) > Number(p?.price) ? rupiah(p.original_price) : null);
 export const hhmm = (t) => (t || "").slice(0, 5);
-export const fmtDate = (d, opts = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) =>
-  new Date(d + "T00:00:00").toLocaleDateString("id-ID", opts);
+// Menerima tanggal ("2026-12-31") maupun timestamp lengkap ("2026-12-31T08:15:00+00:00").
+export const fmtDate = (d, opts = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) => {
+  if (!d) return "-";
+  const s = String(d);
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const date = isDateOnly ? new Date(s + "T00:00:00") : new Date(s);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleDateString("id-ID", isDateOnly ? opts : { ...opts, timeZone: TZ });
+};
 
 export const STATUS_LABEL = {
   pending: "Menunggu pembayaran",
@@ -21,6 +30,10 @@ export const STATUS_LABEL = {
   expired: "Kedaluwarsa",
   cancelled: "Dibatalkan",
 };
+
+// Teks pencarian dimasukkan ke filter .or() PostgREST: buang karakter yang punya arti di sintaks filter
+// (koma, kurung, titik dua, backslash, wildcard) agar query tidak rusak atau bisa dibelokkan.
+const searchTerm = (t) => String(t || "").replace(/[,():\\%*"]/g, " ").trim();
 
 const need = () => {
   if (!isSupabaseConfigured) throw new Error("Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di .env");
@@ -45,7 +58,7 @@ export async function fetchPackages() {
   need();
   const { data, error } = await supabase
     .from("service_packages")
-    .select("id,name,price,duration_minutes,facilities,description,image_url")
+    .select("id,name,price,original_price,duration_minutes,facilities,description,image_url")
     .eq("is_active", true)
     .order("price");
   if (error) throw error;
@@ -119,6 +132,18 @@ export async function fetchServices() {
   return data || [];
 }
 
+// Admin: semua layanan (aktif & nonaktif) beserta statusnya.
+export async function fetchAllServices() {
+  need();
+  const { data, error } = await supabase
+    .from("services")
+    .select("id,name,description,sample_photo_url,is_active")
+    .order("is_active", { ascending: false })
+    .order("created_at");
+  if (error) throw error;
+  return data || [];
+}
+
 export async function fetchService(id) {
   need();
   const { data, error } = await supabase
@@ -135,7 +160,7 @@ export async function fetchPackagesWithCategory() {
   need();
   const { data, error } = await supabase
     .from("service_packages")
-    .select("id,name,price,duration_minutes,facilities,description,service_id,image_url,service:services(name),is_active")
+    .select("id,name,price,original_price,duration_minutes,facilities,description,service_id,image_url,service:services(name),is_active")
     .order("service_id")
     .order("price");
   if (error) throw error;
@@ -262,7 +287,8 @@ export async function fetchAdminBookings(filters = {}) {
   if (filters.date_from) query = query.gte("booking_date", filters.date_from);
   if (filters.date_to) query = query.lte("booking_date", filters.date_to);
   if (filters.search) {
-    query = query.or(`customer_name.ilike.%${filters.search}%,customer_phone.ilike.%${filters.search}%,booking_code.ilike.%${filters.search}%`);
+    const q = searchTerm(filters.search);
+    if (q) query = query.or(`customer_name.ilike.%${q}%,customer_phone.ilike.%${q}%,booking_code.ilike.%${q}%`);
   }
 
   const { data, error } = await query;
@@ -290,7 +316,8 @@ export async function fetchAdminCustomers(filters = {}) {
     .order("created_at", { ascending: false });
 
   if (filters.search) {
-    query = query.or(`full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%,phone.ilike.%${filters.search}%`);
+    const q = searchTerm(filters.search);
+    if (q) query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
   }
   if (filters.role) query = query.eq("role", filters.role);
   if (filters.is_active !== undefined) query = query.eq("is_active", filters.is_active);
@@ -322,7 +349,11 @@ export async function fetchAdminPayments(filters = {}) {
         id,
         booking_code,
         booking_date,
+        start_time,
         customer_name,
+        customer_phone,
+        status,
+        total_price,
         package:service_packages(name)
       )
     `)
@@ -428,10 +459,16 @@ export async function fetchAdminStats() {
 
 export async function fetchMonthlyReport(month, year) {
   need();
-  const startDate = year + "-" + String(month).padStart(2, "0") + "-01";
-  const endDate = year + "-" + String(month).padStart(2, "0") + "-" + new Date(year, month, 0).getDate();
+  const mm = String(month).padStart(2, "0");
+  const startDate = `${year}-${mm}-01`;
+  const endDate = `${year}-${mm}-${new Date(year, month, 0).getDate()}`;
+  // paid_at adalah timestamp: pakai batas [awal bulan, awal bulan berikutnya) dalam WIB,
+  // supaya pembayaran di hari terakhir bulan ikut terhitung.
+  const nextMonth = month === 12 ? `${Number(year) + 1}-01-01` : `${year}-${String(Number(month) + 1).padStart(2, "0")}-01`;
+  const paidFrom = `${startDate}T00:00:00+07:00`;
+  const paidTo = `${nextMonth}T00:00:00+07:00`;
 
-  const [bookingsRes, paymentsRes] = await Promise.all([
+  const [bookingsRes, paymentsRes, slotsRes] = await Promise.all([
     supabase
       .from("bookings")
       .select(`
@@ -446,17 +483,21 @@ export async function fetchMonthlyReport(month, year) {
       .from("payments")
       .select(`
         *,
-        booking:bookings(booking_code, booking_date)
+        booking:bookings(booking_code, booking_date, customer_name, package:service_packages(name))
       `)
       .eq("status", "paid")
-      .gte("paid_at", startDate)
-      .lte("paid_at", endDate)
+      .gte("paid_at", paidFrom)
+      .lt("paid_at", paidTo)
       .order("paid_at"),
+    supabase.from("schedule_slots").select("status").gte("slot_date", startDate).lte("slot_date", endDate),
   ]);
+  if (bookingsRes.error) throw bookingsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
 
   return {
     bookings: bookingsRes.data || [],
     payments: paymentsRes.data || [],
+    slots: slotsRes.data || [],
   };
 }
 
@@ -560,6 +601,7 @@ export async function adminUpsert(table, row) {
 }
 const IMAGE_TABLES = ["portfolio_items", "site_images"];
 const storagePath = (url) => { const m = String(url || "").match(/\/object\/public\/portfolio\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
+export async function discardUpload(url) { await dropImage(url); }
 async function dropImage(url) { const p = storagePath(url); if (p) await supabase.storage.from("portfolio").remove([p]).catch(() => {}); }
 
 export async function adminRemove(table, id) {
@@ -615,7 +657,7 @@ export async function fetchPackagesFull() {
   need();
   const { data, error } = await supabase
     .from("service_packages")
-    .select("id,name,price,duration_minutes,facilities,description,service_id,image_url,is_active")
+    .select("id,name,price,original_price,duration_minutes,facilities,description,service_id,image_url,is_active")
     .eq("is_active", true)
     .order("price");
   if (error) throw error;

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
-  fetchServices,
+  fetchAllServices,
   createService,
   updateService,
   deleteService,
@@ -42,6 +42,7 @@ export default function AdminServices() {
     name: "",
     description: "",
     price: "",
+    original_price: "",
     duration_minutes: "",
     facilities: "",
     service_id: "",
@@ -53,7 +54,7 @@ export default function AdminServices() {
     const loadData = async () => {
       try {
         const [svc, pkg] = await Promise.all([
-          fetchServices(),
+          fetchAllServices(),
           fetchPackagesWithCategory(),
         ]);
         setServices(svc);
@@ -80,6 +81,7 @@ export default function AdminServices() {
         name: item.name || "",
         description: item.description || "",
         price: item.price || "",
+        original_price: item.original_price || "",
         duration_minutes: item.duration_minutes || "",
         facilities: item.facilities || "",
         service_id: item.service_id || "",
@@ -92,6 +94,7 @@ export default function AdminServices() {
         name: "",
         description: "",
         price: "",
+        original_price: "",
         duration_minutes: "",
         facilities: "",
         service_id: "",
@@ -151,7 +154,7 @@ export default function AdminServices() {
         } else {
           await createService(serviceData);
         }
-        const svc = await fetchServices();
+        const svc = await fetchAllServices();
         setServices(svc);
       } else {
         const packageData = {
@@ -159,6 +162,7 @@ export default function AdminServices() {
           description: formData.description,
           service_id: formData.service_id || null,
           price: Number(formData.price),
+          original_price: formData.original_price ? Number(formData.original_price) : null,
           duration_minutes: formData.duration_minutes ? Number(formData.duration_minutes) : null,
           facilities: formData.facilities,
           image_url: formData.sample_photo_url || null,
@@ -213,10 +217,18 @@ export default function AdminServices() {
 
   return (
     <div className="admin-services">
+      <div className="adm-tabs" style={{ marginBottom: 16 }}>
+        <button className={isServiceTab ? "on" : ""} onClick={() => setActiveTab("services")}>
+          Kategori ({services.length})
+        </button>
+        <button className={!isServiceTab ? "on" : ""} onClick={() => setActiveTab("packages")}>
+          Paket ({packages.length})
+        </button>
+      </div>
       <div className="dashboard-section">
         <div className="section-header">
           <h2>{isServiceTab ? "Kategori Layanan" : "Paket Layanan"}</h2>
-          <button className="btn-primary" onClick={handleOpenModal}>
+          <button className="btn-primary" onClick={() => handleOpenModal()}>
             <Plus size={18} />
             Tambah {isServiceTab ? "Kategori" : "Paket"}
           </button>
@@ -500,7 +512,7 @@ export default function AdminServices() {
 
                     <div className="form-row">
                       <div className="form-group">
-                        <label htmlFor="price">Harga *</label>
+                        <label htmlFor="price">Harga (promo) *</label>
                         <input
                           id="price"
                           name="price"
@@ -509,6 +521,22 @@ export default function AdminServices() {
                           onChange={handleChange}
                           placeholder="Contoh: 350000"
                           required
+                          className="form-input"
+                          disabled={saving}
+                          min="0"
+                          step="1000"
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="original_price">Harga normal (dicoret)</label>
+                        <input
+                          id="original_price"
+                          name="original_price"
+                          type="number"
+                          value={formData.original_price}
+                          onChange={handleChange}
+                          placeholder="Kosongkan bila tidak promo"
                           className="form-input"
                           disabled={saving}
                           min="0"

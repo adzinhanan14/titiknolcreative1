@@ -8,9 +8,9 @@ export function ProtectedRoute({ children, allowedRoles = ['customer', 'admin'] 
 
   if (loading) {
     return (
-      <div className="loading-screen" role="status" aria-label="Loading authentication">
+      <div className="loading-screen" role="status" aria-label="Memeriksa sesi login">
         <Loader2 size={32} className="spinner" />
-        <p>Checking authentication...</p>
+        <p>Memeriksa sesi login...</p>
       </div>
     );
   }
@@ -38,9 +38,9 @@ export function PublicRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="loading-screen" role="status" aria-label="Loading authentication">
+      <div className="loading-screen" role="status" aria-label="Memeriksa sesi login">
         <Loader2 size={32} className="spinner" />
-        <p>Loading...</p>
+        <p>Memuat...</p>
       </div>
     );
   }

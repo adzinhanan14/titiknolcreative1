@@ -11,27 +11,27 @@ export default function Unauthorized() {
         <div className="unauthorized-icon">
           <Lock size={64} />
         </div>
-        <h1>Access Denied</h1>
-        <p>You don't have permission to access this page.</p>
+        <h1>Akses ditolak</h1>
+        <p>Akunmu tidak punya izin untuk membuka halaman ini.</p>
         <p className="unauthorized-hint">
-          Your current role: <strong>{isAdmin ? 'Administrator' : isCustomer ? 'Customer' : 'Guest'}</strong>
+          Peranmu saat ini: <strong>{isAdmin ? 'Admin' : isCustomer ? 'Pelanggan' : 'Tamu'}</strong>
         </p>
         <div className="unauthorized-actions">
           <Link to={isAdmin ? '/admin' : isCustomer ? '/dashboard' : '/'} className="btn-primary">
             <Home size={18} />
-            Go to Dashboard
+            Ke dashboard
           </Link>
           <Link to="/" className="btn-secondary">
             <ArrowLeft size={18} />
-            Back to Home
+            Kembali ke beranda
           </Link>
           {isAdmin || isCustomer ? (
             <button onClick={signOut} className="btn-ghost">
-              Sign out and switch account
+              Keluar dan ganti akun
             </button>
           ) : (
             <Link to="/login" className="btn-ghost">
-              Sign in with different account
+              Masuk dengan akun lain
             </Link>
           )}
         </div>

@@ -8,6 +8,7 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,13 +30,14 @@ export default function ForgotPassword() {
 
   const handleResend = async () => {
     setError('');
+    setInfo('');
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/auth/reset-password`,
       });
       if (error) throw error;
-      setError('Reset email sent again!');
+      setInfo('Email reset sudah dikirim ulang.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -47,14 +49,14 @@ export default function ForgotPassword() {
     <div className="auth-page">
       <div className="auth-container">
         <div className="auth-header">
-          <Link to="/" className="brand" aria-label="Back to home">
+          <Link to="/" className="brand" aria-label="Kembali ke beranda">
             <img className="auth-logo" src="/landing/logo.png" alt="titiknol creative" width="1200" height="222" />
           </Link>
-          <h1>{sent ? 'Check your email' : 'Forgot password?'}</h1>
+          <h1>{sent ? 'Cek email kamu' : 'Lupa kata sandi?'}</h1>
           <p>
             {sent
-              ? `We've sent a password reset link to <strong>${email}</strong>`
-              : "Enter your email and we'll send you a link to reset your password"}
+              ? <>Link reset kata sandi sudah dikirim ke <strong>{email}</strong></>
+              : 'Masukkan email akunmu, kami kirimkan link untuk mengatur ulang kata sandi'}
           </p>
         </div>
 
@@ -63,9 +65,11 @@ export default function ForgotPassword() {
             <div className="success-icon">
               <CheckCircle size={48} />
             </div>
-            <h2>Email sent!</h2>
-            <p>Check your inbox for the password reset link.</p>
-            <p className="form-hint">The link expires in 1 hour for security.</p>
+            <h2>Email terkirim!</h2>
+            <p>Cek kotak masuk (dan folder spam) untuk link reset kata sandi.</p>
+            <p className="form-hint">Demi keamanan, link berlaku 1 jam.</p>
+            {info && <p className="form-hint" role="status">{info}</p>}
+            {error && <p className="form-hint" role="alert">{error}</p>}
 
             <button
               className="auth-secondary"
@@ -75,18 +79,18 @@ export default function ForgotPassword() {
               {loading ? (
                 <>
                   <Loader2 size={18} className="spinner" />
-                  Sending...
+                  Mengirim...
                 </>
               ) : (
                 <>
                   <RotateCcw size={18} />
-                  Resend email
+                  Kirim ulang email
                 </>
               )}
             </button>
 
             <p className="auth-footer">
-              <Link to="/login">Back to sign in</Link>
+              <Link to="/login">Kembali ke halaman masuk</Link>
             </p>
           </div>
         ) : (
@@ -108,7 +112,7 @@ export default function ForgotPassword() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder="kamu@contoh.com"
                     required
                     autoComplete="email"
                     disabled={loading}
@@ -120,16 +124,16 @@ export default function ForgotPassword() {
                 {loading ? (
                   <>
                     <Loader2 size={18} className="spinner" />
-                    Sending...
+                    Mengirim...
                   </>
                 ) : (
-                  'Send reset link'
+                  'Kirim link reset'
                 )}
               </button>
             </form>
 
             <p className="auth-footer">
-              Remember your password? <Link to="/login">Sign in</Link>
+              Ingat kata sandimu? <Link to="/login">Masuk</Link>
             </p>
           </>
         )}

@@ -29,8 +29,8 @@ export default function useTnReveal(ref, deps = []) {
         });
       });
       q('[data-tn-words]').forEach((t) => {
-        gsap.fromTo(q('.tn-wd', t), { opacity: 0.16, color: '#853953' }, {
-          opacity: 1, color: '#F3F4F4', stagger: 0.1, ease: 'none',
+        gsap.fromTo(q('.tn-wd', t), { opacity: 0.16, color: '#D81F26' }, {
+          opacity: 1, color: '#FFFFFF', stagger: 0.1, ease: 'none',
           scrollTrigger: { trigger: t, start: 'top 80%', end: 'bottom 45%', scrub: true },
         });
       });

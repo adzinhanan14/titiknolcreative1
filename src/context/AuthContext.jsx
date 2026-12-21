@@ -8,6 +8,9 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // id user yang profilnya sudah selesai dimuat. Selama belum cocok dengan user aktif,
+  // role belum diketahui → dianggap masih loading (mencegah redirect salah ke /unauthorized).
+  const [profileFor, setProfileFor] = useState(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -23,6 +26,8 @@ export function AuthProvider({ children }) {
       } catch (err) {
         console.error('Error fetching profile:', err);
         setProfile(null);
+      } finally {
+        setProfileFor(userId);
       }
     };
 
@@ -62,6 +67,11 @@ export function AuthProvider({ children }) {
         },
       });
       if (error) throw error;
+      // Email yang sudah terdaftar tidak menghasilkan error (perlindungan enumerasi Supabase):
+      // user kembali dengan identities kosong dan email konfirmasi tidak dikirim.
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error('Email ini sudah terdaftar. Silakan masuk, atau pakai "Lupa kata sandi" bila lupa.');
+      }
       return { data, error: null };
     } catch (err) {
       setError(err.message);
@@ -111,8 +121,10 @@ export function AuthProvider({ children }) {
     if (error) throw error;
     setUser(null);
     setProfile(null);
+    setProfileFor(null);
   };
 
+  const authLoading = loading || (Boolean(user) && profileFor !== user.id);
   const isAdmin = profile?.role === 'admin';
   const isCustomer = profile?.role === 'customer';
 
@@ -120,7 +132,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider value={{
       user,
       profile,
-      loading,
+      loading: authLoading,
       error,
       signUp,
       signIn,

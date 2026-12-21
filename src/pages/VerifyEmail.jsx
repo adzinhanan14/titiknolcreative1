@@ -10,6 +10,7 @@ export default function VerifyEmail() {
   const [loading, setLoading] = useState(false);
   const [verified, setVerified] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [resendLoading, setResendLoading] = useState(false);
 
   useEffect(() => {
@@ -20,24 +21,33 @@ export default function VerifyEmail() {
         }
       });
     }
-  }, []);
+  }, [email]);
 
   const checkVerification = async () => {
     if (!isSupabaseConfigured) return;
+    setLoading(true);
+    setError('');
+    setInfo('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        await supabase.auth.refreshSession();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user?.email_confirmed_at) {
-          setVerified(true);
-          setTimeout(() => navigate('/dashboard'), 1500);
-        } else {
-          setError('Email not yet verified. Please check your inbox.');
-        }
+      if (!session?.user) {
+        // Setelah daftar dengan konfirmasi email, belum ada sesi di tab ini.
+        // Link di email langsung memasukkan pengguna; bila dibuka di tempat lain, cukup masuk manual.
+        setInfo('Sudah klik link di email? Silakan masuk dengan email dan kata sandimu.');
+        return;
       }
-    } catch (err) {
-      setError('Failed to check verification status');
+      await supabase.auth.refreshSession();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email_confirmed_at) {
+        setVerified(true);
+        setTimeout(() => navigate('/dashboard'), 1500);
+      } else {
+        setError('Email belum terverifikasi. Cek kotak masuk emailmu.');
+      }
+    } catch {
+      setError('Gagal memeriksa status verifikasi. Coba lagi.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -45,6 +55,7 @@ export default function VerifyEmail() {
     if (!email) return;
     setResendLoading(true);
     setError('');
+    setInfo('');
     try {
       const { error } = await supabase.auth.resend({
         type: 'signup',
@@ -52,7 +63,7 @@ export default function VerifyEmail() {
         options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) throw error;
-      setError('Verification email sent! Please check your inbox.');
+      setInfo('Email verifikasi sudah dikirim ulang. Cek kotak masukmu.');
     } catch (err) {
       setError(err.message);
     }
@@ -63,8 +74,11 @@ export default function VerifyEmail() {
     <div className="auth-page">
       <div className="auth-container">
         <div className="auth-header">
-          <h1>Verify your email</h1>
-          <p>We've sent a verification link to <strong>{email}</strong></p>
+          <h1>Verifikasi emailmu</h1>
+          <p>
+            Kami sudah mengirim link verifikasi ke{' '}
+            <strong>{email || 'emailmu'}</strong>
+          </p>
         </div>
 
         {verified && (
@@ -72,8 +86,8 @@ export default function VerifyEmail() {
             <div className="success-icon">
               <CheckCircle size={48} />
             </div>
-            <h2>Email verified!</h2>
-            <p>Redirecting to dashboard...</p>
+            <h2>Email terverifikasi!</h2>
+            <p>Mengalihkan ke dashboard...</p>
             <Loader2 size={24} className="spinner" />
           </div>
         )}
@@ -86,6 +100,12 @@ export default function VerifyEmail() {
                 <span>{error}</span>
               </div>
             )}
+            {info && (
+              <div className="auth-alert" role="status">
+                <Mail size={18} />
+                <span>{info}</span>
+              </div>
+            )}
 
             <div className="verify-content">
               <div className="verify-icon">
@@ -93,11 +113,11 @@ export default function VerifyEmail() {
               </div>
 
               <div className="verify-steps">
-                <h3>What's next?</h3>
+                <h3>Langkah berikutnya</h3>
                 <ol>
-                  <li>Check your inbox (and spam folder)</li>
-                  <li>Click the verification link in the email</li>
-                  <li>Return here and click "I've verified"</li>
+                  <li>Buka kotak masuk emailmu (cek juga folder Spam)</li>
+                  <li>Klik link verifikasi di email tersebut</li>
+                  <li>Kamu akan otomatis masuk ke dashboard</li>
                 </ol>
               </div>
 
@@ -109,10 +129,10 @@ export default function VerifyEmail() {
                 {loading ? (
                   <>
                     <Loader2 size={18} className="spinner" />
-                    Checking...
+                    Memeriksa...
                   </>
                 ) : (
-                  "I've verified my email"
+                  'Saya sudah verifikasi'
                 )}
               </button>
 
@@ -124,20 +144,20 @@ export default function VerifyEmail() {
                 {resendLoading ? (
                   <>
                     <Loader2 size={18} className="spinner" />
-                    Sending...
+                    Mengirim...
                   </>
                 ) : (
                   <>
                     <RefreshCw size={18} />
-                    Resend email
+                    Kirim ulang email
                   </>
                 )}
               </button>
 
               <p className="verify-note">
-                Didn't receive the email? Check your spam folder or{' '}
-                <button onClick={resendEmail} disabled={resendLoading} className="link-button">
-                  request a new one
+                Tidak menerima email? Cek folder Spam atau{' '}
+                <button onClick={resendEmail} disabled={resendLoading || !email} className="link-button">
+                  minta link baru
                 </button>
               </p>
             </div>
@@ -146,7 +166,7 @@ export default function VerifyEmail() {
 
         <p className="auth-footer">
           <button onClick={() => navigate('/login')} className="link-button">
-            Back to sign in
+            Kembali ke halaman masuk
           </button>
         </p>
       </div>

@@ -1,44 +1,109 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Trash2, Pencil, Plus } from 'lucide-react';
-import { adminList, adminUpsert, adminRemove, adminSettings, saveSettings, uploadPortfolioImage, subscribeToTables } from '../lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Loader2, Trash2, Pencil, Plus, X, ImagePlus, Image as ImageIcon, Images, MessageSquareQuote, Settings2, Eye, EyeOff,
+  Star, Upload, ExternalLink, Info, Save, AlertTriangle, Quote,
+} from 'lucide-react';
+import {
+  adminList, adminUpsert, adminRemove, adminSettings, saveSettings, uploadPortfolioImage, discardUpload, subscribeToTables,
+} from '../lib/api';
 
 const SECTION_LABEL = { hero: 'Hero beranda', studio: 'Sudut studio' };
-// Peta gambar beranda (tema sinematik): Hero beranda urutan 1 = layar pembuka, 2 = latar "Cara kami" (hasil kolase),
-// 3 = foto "Biasa berakhir di sini", 4 = latar "Paket tersedia". Portofolio terbit mengisi kolase, chapter 01–03,
-// kalimat besar, dan "Karya sebelumnya". Foto layanan & paket diatur di menu Layanan.
+const HERO_SLOTS = ['Layar pembuka', 'Latar “Cara kami”', '“Biasa berakhir di sini”', 'Latar “Paket tersedia”'];
+const FALLBACK_HERO = ['/landing/hero.jpg', '/landing/still-05.jpg', '/landing/still-01.jpg', '/landing/still-08.jpg'];
+
+// Peta gambar beranda: Hero beranda urutan 1–4 mengisi HERO_SLOTS. Portofolio terbit mengisi kolase (8 foto),
+// chapter 01–03, kalimat besar, dan "Karya sebelumnya". Foto layanan & paket diatur di menu Layanan.
 const TABS = {
   site_images: {
-    label: 'Gambar Landing', title: (r) => r.title || '(tanpa judul)', sub: (r) => SECTION_LABEL[r.section] || r.section,
-    note: 'Hero beranda dipakai berurutan menurut kolom Urutan: foto ke-1 = layar pembuka, ke-2 = latar "Cara kami", ke-3 = foto yang melintas di "Biasa berakhir di sini", ke-4 = latar "Paket tersedia". Bila kosong, beranda memakai gambar bawaan. Sudut studio: dipakai di halaman Tentang. Foto lama otomatis dihapus dari penyimpanan saat diganti atau dihapus.',
-    fields: [['image_url', 'Foto', 'image'], ['section', 'Letak gambar', 'select', [['hero', 'Hero beranda (latar layar pembuka)'], ['studio', 'Sudut studio (halaman Tentang)']]], ['title', 'Judul', 'text'], ['description', 'Deskripsi singkat', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Tampilkan', 'check']],
+    label: 'Gambar landing', icon: ImageIcon, image: true, noun: 'gambar',
+    title: (r) => r.title || '(tanpa judul)', sub: (r) => SECTION_LABEL[r.section] || r.section,
+    note: 'Gambar “Hero beranda” dipakai berurutan menurut Urutan untuk 4 bagian beranda di bawah. Bila belum diisi, beranda memakai gambar bawaan. “Sudut studio” tampil di halaman Tentang.',
+    fields: [['image_url', 'Foto', 'image'], ['section', 'Letak gambar', 'select', [['hero', 'Hero beranda'], ['studio', 'Sudut studio (halaman Tentang)']]], ['title', 'Judul', 'text'], ['description', 'Deskripsi singkat', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Tampilkan di situs', 'check']],
     blank: { section: 'hero', title: '', description: '', image_url: '', sort_order: 0, is_published: true },
   },
   portfolio_items: {
-    label: 'Foto Beranda & Portofolio', title: (r) => r.title, sub: (r) => r.category,
-    fields: [['image_url', 'Foto', 'image'], ['title', 'Judul', 'text'], ['category', 'Kategori (mis. Wisuda)', 'text'], ['description', 'Deskripsi', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_featured', 'Prioritaskan di beranda', 'check'], ['is_published', 'Terbit', 'check']],
+    label: 'Portofolio', icon: Images, image: true, noun: 'foto',
+    title: (r) => r.title, sub: (r) => r.category,
+    note: 'Foto yang terbit mengisi beranda: 8 foto pertama untuk kolase, berikutnya untuk chapter 01–03 dan kalimat besar, dan foto pertama tampil besar di “Karya sebelumnya”. Foto berbintang (prioritas) didahulukan. Foto layanan dan paket diatur di menu Layanan.',
+    fields: [['image_url', 'Foto', 'image'], ['title', 'Judul', 'text'], ['category', 'Kategori (mis. Prewedding)', 'text'], ['description', 'Deskripsi', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_featured', 'Prioritaskan di beranda', 'check'], ['is_published', 'Terbit', 'check']],
     blank: { title: '', category: '', image_url: '', description: '', sort_order: 0, is_featured: false, is_published: true },
   },
   testimonials: {
-    label: 'Testimoni', title: (r) => r.customer_name, sub: (r) => r.quote,
-    fields: [['customer_name', 'Nama pelanggan', 'text'], ['role_label', 'Keterangan (mis. Wisudawan)', 'text'], ['quote', 'Isi testimoni', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Terbit', 'check']],
+    label: 'Testimoni', icon: MessageSquareQuote, image: false, noun: 'testimoni',
+    title: (r) => r.customer_name, sub: (r) => r.role_label,
+    note: 'Testimoni yang terbit tampil di beranda sesuai Urutan.',
+    fields: [['customer_name', 'Nama pelanggan', 'text'], ['role_label', 'Keterangan (mis. Prewedding di Candi Prambanan)', 'text'], ['quote', 'Isi testimoni', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Terbit', 'check']],
     blank: { customer_name: '', role_label: '', quote: '', sort_order: 0, is_published: true },
   },
 };
-const SETTING_LABEL = {
-  studio_name: 'Nama studio', wa_number: 'Nomor WhatsApp (format 62812…, tanpa + atau 0)', studio_email: 'Email studio', studio_address: 'Alamat',
-  open_hours: 'Jam operasional', instagram_url: 'URL Instagram', tiktok_url: 'URL TikTok', youtube_url: 'URL YouTube',
-  admin_notify_email: 'Email admin penerima notifikasi (pesanan/pembayaran baru)', refund_full_days: 'Refund penuh bila batal ≥ N hari sebelum sesi', settlement_due_days: 'Pelunasan paling lambat N hari sebelum sesi',
-};
+const REQUIRED = ['title', 'customer_name', 'quote'];
+
+const SETTING_GROUPS = [
+  ['Identitas studio', [
+    ['studio_name', 'Nama studio', 'text'],
+    ['open_hours', 'Jam operasional', 'text', 'Senin–Sabtu, 09.00–17.00 WIB'],
+    ['studio_address', 'Alamat', 'textarea'],
+  ]],
+  ['Kontak', [
+    ['wa_number', 'Nomor WhatsApp', 'tel', '6281234567890', 'Format 62…, tanpa + atau 0 di depan. Dipakai semua tombol WhatsApp di situs.'],
+    ['studio_email', 'Email studio', 'email', 'halo@studio.com'],
+    ['admin_notify_email', 'Email notifikasi admin', 'email', 'admin@studio.com', 'Menerima pemberitahuan pesanan dan pembayaran baru.'],
+  ]],
+  ['Media sosial', [
+    ['instagram_url', 'Instagram', 'url', 'https://instagram.com/…'],
+    ['tiktok_url', 'TikTok', 'url', 'https://tiktok.com/@…'],
+    ['youtube_url', 'YouTube', 'url', 'https://youtube.com/@…'],
+  ]],
+  ['Kebijakan pesanan', [
+    ['refund_full_days', 'Refund penuh bila batal', 'number', '3', 'hari sebelum sesi (atau lebih awal).'],
+    ['settlement_due_days', 'Batas pelunasan', 'number', '1', 'hari sebelum sesi.'],
+  ]],
+];
+const IMPORTANT = ['wa_number', 'studio_email', 'studio_address', 'admin_notify_email'];
 
 export default function AdminContent() {
   const [tab, setTab] = useState('site_images');
+  const [counts, setCounts] = useState({});
+  const loadCounts = useCallback(async () => {
+    try {
+      const [a, b, c, s] = await Promise.all([adminList('site_images'), adminList('portfolio_items'), adminList('testimonials'), adminSettings()]);
+      const pub = (l) => l.filter((r) => r.is_published).length;
+      setCounts({
+        site_images: [a.length, pub(a)], portfolio_items: [b.length, pub(b)], testimonials: [c.length, pub(c)],
+        settings: [s.filter((x) => String(x.value || '').trim()).length, s.length, s.filter((x) => IMPORTANT.includes(x.key) && !String(x.value || '').trim()).length],
+      });
+    } catch { /* hitungan opsional */ }
+  }, []);
+  useEffect(() => {
+    void loadCounts();
+    return subscribeToTables(['site_images', 'portfolio_items', 'testimonials', 'site_settings'], () => { void loadCounts(); }, { channelName: 'admin-content-counts' });
+  }, [loadCounts]);
+
+  const c = (k, i = 0) => counts[k]?.[i] ?? '–';
+  const missing = counts.settings?.[2] || 0;
+
   return (
-    <div className="adm">
-      <div className="adm-tabs">
-        {Object.entries(TABS).map(([k, t]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t.label}</button>)}
-        <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>Pengaturan</button>
+    <div className="adm bko cnt">
+      <div className="bko-head">
+        <h2>Konten situs</h2>
+        <p className="sch-sub">Foto, testimoni, dan informasi studio yang tampil di halaman publik.</p>
       </div>
-      {tab === 'portfolio_items' && <p className="bk-note">Beranda memakai foto berstatus Terbit (yang dicentang “Prioritaskan” didahulukan): 8 foto mengisi kolase, foto berikutnya mengisi chapter 01–03 dan kalimat besar, dan foto pertama tampil besar di “Karya sebelumnya”. Atur urutan lewat kolom Urutan. Foto layanan dan foto paket diatur di menu Layanan.</p>}
+
+      <div className="sch-stats cnt-stats" role="tablist" aria-label="Bagian konten">
+        {Object.entries(TABS).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`sch-stat cnt-stat ${tab === k ? 'on' : ''} ${k === 'site_images' ? 'total' : k === 'portfolio_items' ? 'available' : 'booked'}`} onClick={() => setTab(k)}>
+            <span className="sch-stat-label"><t.icon size={13} />{t.label}</span>
+            <b>{c(k)}</b>
+            <small>{counts[k] ? `${c(k, 1)} tampil di situs` : 'Memuat…'}</small>
+          </button>
+        ))}
+        <button type="button" role="tab" aria-selected={tab === 'settings'} className={`sch-stat cnt-stat ${tab === 'settings' ? 'on' : ''} ${missing ? 'fill' : 'held'}`} onClick={() => setTab('settings')}>
+          <span className="sch-stat-label"><Settings2 size={13} />Pengaturan</span>
+          <b>{counts.settings ? `${c('settings')}/${c('settings', 1)}` : '–'}</b>
+          <small>{missing ? `${missing} info penting masih kosong` : 'Kolom terisi'}</small>
+        </button>
+      </div>
+
       {tab === 'settings' ? <Settings /> : <Crud key={tab} table={tab} cfg={TABS[tab]} />}
     </div>
   );
@@ -48,94 +113,298 @@ function Crud({ table, cfg }) {
   const [rows, setRows] = useState(null);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
+  const [notice, setNotice] = useState('');
+  const [view, setView] = useState('');
+  const fresh = useRef([]); // foto yang diunggah di form ini tapi belum disimpan
+
   const load = useCallback(() => adminList(table).then(setRows).catch((e) => setErr(e.message)), [table]);
   useEffect(() => {
     void load();
     return subscribeToTables([table], () => { void load(); }, { channelName: `admin-content-${table}` });
   }, [load, table]);
 
+  const nextOrder = (section) => {
+    const list = (rows || []).filter((r) => !section || r.section === section);
+    return list.length ? Math.max(...list.map((r) => Number(r.sort_order) || 0)) + 1 : 1;
+  };
+
+  const openNew = () => {
+    fresh.current = [];
+    const blank = { ...cfg.blank };
+    blank.sort_order = nextOrder(table === 'site_images' ? blank.section : null);
+    setForm(blank);
+    setErr('');
+  };
+  const openEdit = (r) => { fresh.current = []; setForm({ ...r }); setErr(''); };
+
+  // Tutup form: hapus foto baru yang tidak jadi dipakai agar tidak menumpuk di penyimpanan.
+  const closeForm = async (savedUrl) => {
+    const leftovers = fresh.current.filter((u) => u !== savedUrl);
+    fresh.current = [];
+    setForm(null);
+    for (const u of leftovers) await discardUpload(u);
+  };
+
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try {
-      if (['portfolio_items', 'site_images'].includes(table) && !form.image_url) throw new Error('Unggah foto terlebih dahulu');
-      await adminUpsert(table, form); setForm(null); await load();
+      if (cfg.image && !form.image_url) throw new Error('Unggah foto terlebih dahulu.');
+      await adminUpsert(table, { ...form, sort_order: Number(form.sort_order) || 0 });
+      await closeForm(form.image_url);
+      setNotice(form.id ? 'Perubahan disimpan.' : `${cfg.noun[0].toUpperCase() + cfg.noun.slice(1)} ditambahkan.`);
+      await load();
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
+
   const upload = async (file) => {
     if (!file) return;
-    setBusy(true); setErr('');
-    try { const url = await uploadPortfolioImage(file); setForm((f) => ({ ...f, image_url: url })); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    setUploading(true); setErr('');
+    try {
+      const url = await uploadPortfolioImage(file);
+      fresh.current.push(url);
+      setForm((f) => ({ ...f, image_url: url, title: f.title || file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') }));
+    } catch (x) { setErr(x.message); } finally { setUploading(false); }
   };
-  const del = async (r) => { if (window.confirm('Hapus item ini?')) { try { await adminRemove(table, r.id); await load(); } catch (x) { setErr(x.message); } } };
+
+  const del = async (r) => {
+    if (!window.confirm(`Hapus “${cfg.title(r)}”?${cfg.image ? ' Fotonya juga akan dihapus dari penyimpanan.' : ''} Tindakan ini tidak bisa dibatalkan.`)) return;
+    try { await adminRemove(table, r.id); setNotice('Item dihapus.'); if (form?.id === r.id) setForm(null); await load(); } catch (x) { setErr(x.message); }
+  };
+
+  const toggle = async (r, field) => {
+    setRows((list) => list.map((x) => (x.id === r.id ? { ...x, [field]: !x[field] } : x)));
+    try { await adminUpsert(table, { ...r, [field]: !r[field] }); } catch (x) { setErr(x.message); await load(); }
+  };
+
+  const shown = useMemo(() => {
+    if (!rows) return [];
+    if (view === 'live') return rows.filter((r) => r.is_published);
+    if (view === 'draft') return rows.filter((r) => !r.is_published);
+    if (view) return rows.filter((r) => r.section === view);
+    return rows;
+  }, [rows, view]);
 
   if (!rows) return <div className="loading-screen"><Loader2 size={28} className="spinner" /></div>;
+
+  const heroLive = rows.filter((r) => r.section === 'hero' && r.is_published);
+  const filters = [['', 'Semua', rows.length], ['live', 'Tampil', rows.filter((r) => r.is_published).length], ['draft', 'Draf', rows.filter((r) => !r.is_published).length]];
+  if (table === 'site_images') filters.push(['hero', 'Hero beranda', rows.filter((r) => r.section === 'hero').length], ['studio', 'Sudut studio', rows.filter((r) => r.section === 'studio').length]);
+
   return (
     <>
-      {cfg.note && <p className="bk-note">{cfg.note}</p>}
-      {err && <p className="bk-error" role="alert">{err}</p>}
-      {!form && <button className="btn-primary" onClick={() => setForm({ ...cfg.blank })}><Plus size={16} /> Tambah</button>}
-      {form && (
-        <form className="adm-form" onSubmit={save}>
-          {cfg.fields.map(([name, label, type, options]) => type === 'check' ? (
-            <label key={name} className="adm-check"><input type="checkbox" checked={!!form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.checked })} /> {label}</label>
-          ) : type === 'select' ? (
-            <label key={name} className="bk-field">{label}
-              <select className="adm-input adm-select" value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            </label>
-          ) : type === 'image' ? (
-            <div key={name} className="bk-field">{label} (JPG/PNG/WebP, maks 5 MB)
-              {form.image_url && <img src={form.image_url} alt="" className="adm-thumb big" />}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => upload(e.target.files?.[0])} />
-            </div>
-          ) : (
-            <label key={name} className="bk-field">{label}
-              {type === 'textarea' ? <textarea rows={3} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={name !== 'description'} />
-                : <input type={type} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: type === 'number' ? Number(e.target.value) : e.target.value })} required={['title', 'customer_name', 'question'].includes(name)} />}
-            </label>
-          ))}
-          <div className="adm-actions"><button className="btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button><button type="button" className="btn-secondary" onClick={() => setForm(null)}>Batal</button></div>
-        </form>
+      <div className="cnt-note"><Info size={15} /><p>{cfg.note}</p></div>
+
+      {table === 'site_images' && (
+        <div className="cnt-hero-map">
+          {HERO_SLOTS.map((label, i) => {
+            const img = heroLive[i];
+            return (
+              <figure key={label} className={img ? '' : 'fallback'}>
+                <img src={img?.image_url || FALLBACK_HERO[i]} alt="" loading="lazy" />
+                <figcaption><b>{i + 1}. {label}</b><small>{img ? img.title || 'Tanpa judul' : 'Gambar bawaan'}</small></figcaption>
+              </figure>
+            );
+          })}
+        </div>
       )}
-      <ul className="adm-rows">
-        {rows.map((r) => (
-          <li key={r.id}>
-            {r.image_url && <img src={r.image_url} alt="" className="adm-thumb" />}
-            <div><b>{cfg.title(r)}</b>{!r.is_published && <em> · draf</em>}<small>{cfg.sub(r)}</small></div>
-            <button className="btn-icon" onClick={() => setForm(r)} aria-label="Ubah"><Pencil size={16} /></button>
-            <button className="btn-icon" onClick={() => del(r)} aria-label="Hapus"><Trash2 size={16} /></button>
-          </li>
-        ))}
-        {!rows.length && <li className="bk-muted">Belum ada data.</li>}
-      </ul>
+
+      {notice && <div className="auth-alert success" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Tutup"><X size={16} /></button></div>}
+      {err && !form && <div className="auth-alert" role="alert"><span>{err}</span><button onClick={() => setErr('')} aria-label="Tutup"><X size={16} /></button></div>}
+
+      <div className="bko-toolbar">
+        <div className="bko-chips" role="tablist" aria-label="Filter">
+          {filters.filter(([k, , n]) => k === '' || k === view || n).map(([k, label, n]) => (
+            <button key={k || 'all'} role="tab" aria-selected={view === k} className={`bko-chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{label}<span>{n}</span></button>
+          ))}
+        </div>
+        <button className="btn-primary" onClick={openNew}><Plus size={16} /> Tambah {cfg.noun}</button>
+      </div>
+
+      {!shown.length ? (
+        <div className="sch-empty cnt-empty">
+          {cfg.image ? <ImagePlus size={30} /> : <Quote size={30} />}
+          <p>{rows.length ? `Tidak ada ${cfg.noun} di filter ini.` : `Belum ada ${cfg.noun}.`}</p>
+          {!rows.length && <button className="btn-secondary" onClick={openNew}><Plus size={16} /> Tambah {cfg.noun} pertama</button>}
+        </div>
+      ) : cfg.image ? (
+        <ul className="cnt-grid">
+          {shown.map((r) => (
+            <li key={r.id} className={r.is_published ? '' : 'draft'}>
+              <button type="button" className="cnt-media" onClick={() => openEdit(r)} aria-label={`Ubah ${cfg.title(r)}`}>
+                <img src={r.image_url} alt="" loading="lazy" />
+                <span className="cnt-order">#{r.sort_order}</span>
+                {r.is_featured && <span className="cnt-star" title="Prioritas"><Star size={12} /></span>}
+                {!r.is_published && <span className="cnt-draft">Draf</span>}
+              </button>
+              <div className="cnt-meta">
+                <span><b>{cfg.title(r)}</b><small>{cfg.sub(r) || '—'}</small></span>
+                <div className="cnt-acts">
+                  {table === 'portfolio_items' && (
+                    <button className={`btn-icon ${r.is_featured ? 'on' : ''}`} onClick={() => toggle(r, 'is_featured')} aria-label={r.is_featured ? 'Hapus prioritas' : 'Prioritaskan'} title={r.is_featured ? 'Hapus prioritas' : 'Prioritaskan'}><Star size={15} /></button>
+                  )}
+                  <button className="btn-icon" onClick={() => toggle(r, 'is_published')} aria-label={r.is_published ? 'Sembunyikan' : 'Tampilkan'} title={r.is_published ? 'Sembunyikan' : 'Tampilkan'}>{r.is_published ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+                  <button className="btn-icon" onClick={() => openEdit(r)} aria-label="Ubah" title="Ubah"><Pencil size={15} /></button>
+                  <button className="btn-icon danger" onClick={() => del(r)} aria-label="Hapus" title="Hapus"><Trash2 size={15} /></button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="cnt-quotes">
+          {shown.map((r) => (
+            <li key={r.id} className={r.is_published ? '' : 'draft'}>
+              <Quote size={18} className="cnt-q" />
+              <p>{r.quote}</p>
+              <div className="cnt-meta">
+                <span><b>{r.customer_name}</b><small>{r.role_label || '—'} · #{r.sort_order}{r.is_published ? '' : ' · Draf'}</small></span>
+                <div className="cnt-acts">
+                  <button className="btn-icon" onClick={() => toggle(r, 'is_published')} aria-label={r.is_published ? 'Sembunyikan' : 'Tampilkan'} title={r.is_published ? 'Sembunyikan' : 'Tampilkan'}>{r.is_published ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+                  <button className="btn-icon" onClick={() => openEdit(r)} aria-label="Ubah" title="Ubah"><Pencil size={15} /></button>
+                  <button className="btn-icon danger" onClick={() => del(r)} aria-label="Hapus" title="Hapus"><Trash2 size={15} /></button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {form && (
+        <div className="adm-modal" role="dialog" aria-label={form.id ? 'Ubah item' : 'Tambah item'} onClick={() => !busy && !uploading && closeForm()}>
+          <form className="adm-panel bko-panel cnt-form" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+            <button type="button" className="adm-x" onClick={() => closeForm()} disabled={busy || uploading} aria-label="Tutup"><X size={18} /></button>
+            <p className="sch-panel-kicker">{cfg.label}</p>
+            <h2>{form.id ? `Ubah ${cfg.noun}` : `Tambah ${cfg.noun}`}</h2>
+
+            {err && <div className="auth-alert" role="alert"><span>{err}</span></div>}
+
+            {cfg.fields.map(([name, label, type, options]) => {
+              if (type === 'image') return (
+                <div key={name} className="cnt-upload">
+                  <span className="cnt-label">{label}</span>
+                  <label className={`cnt-drop ${form.image_url ? 'has' : ''}`}>
+                    {form.image_url ? <img src={form.image_url} alt="Pratinjau" /> : <span className="cnt-drop-empty"><Upload size={22} /><b>Pilih foto</b><small>JPG, PNG, atau WebP · maks 5 MB</small></span>}
+                    {uploading && <span className="cnt-drop-busy"><Loader2 size={22} className="spinner" /> Mengunggah…</span>}
+                    {form.image_url && !uploading && <span className="cnt-drop-change"><Upload size={14} /> Ganti foto</span>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} disabled={uploading || busy} />
+                  </label>
+                </div>
+              );
+              if (type === 'check') return (
+                <label key={name} className="cnt-switch">
+                  <input type="checkbox" checked={!!form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.checked })} />
+                  <span />{label}
+                </label>
+              );
+              if (type === 'select') return (
+                <label key={name} className="bk-field"><span className="cnt-label">{label}</span>
+                  <select className="adm-input" value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value, ...(form.id ? {} : { sort_order: nextOrder(e.target.value) }) })}>
+                    {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+              );
+              return (
+                <label key={name} className="bk-field"><span className="cnt-label">{label}{REQUIRED.includes(name) && <em className="cnt-req">wajib</em>}</span>
+                  {type === 'textarea'
+                    ? <textarea className="adm-input" rows={name === 'quote' ? 5 : 3} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={REQUIRED.includes(name)} />
+                    : <input className="adm-input" type={type} min={type === 'number' ? 0 : undefined} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={REQUIRED.includes(name)} />}
+                  {name === 'sort_order' && <small className="cus-hint">Angka kecil tampil lebih dulu.</small>}
+                </label>
+              );
+            })}
+
+            <div className="adm-actions">
+              <button className="btn-primary" disabled={busy || uploading}>{busy ? <><Loader2 size={16} className="spinner" /> Menyimpan…</> : <><Save size={16} /> Simpan</>}</button>
+              <button type="button" className="btn-secondary" onClick={() => closeForm()} disabled={busy || uploading}>Batal</button>
+              {form.id && <button type="button" className="btn-secondary danger cnt-del" onClick={() => del(form)} disabled={busy}><Trash2 size={16} /> Hapus</button>}
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
 
 function Settings() {
   const [vals, setVals] = useState(null);
+  const [orig, setOrig] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
   useEffect(() => {
-    let timer;
-    const load = () => adminSettings().then((r) => setVals(Object.fromEntries(r.map((x) => [x.key, x.value])))).catch((e) => setErr(e.message));
-    void load();
-    const unsubscribe = subscribeToTables(['site_settings'], () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => { void load(); }, 150);
-    }, { channelName: 'admin-site-settings' });
-    return () => { clearTimeout(timer); unsubscribe(); };
+    adminSettings().then((r) => { const o = Object.fromEntries(r.map((x) => [x.key, x.value ?? ''])); setVals(o); setOrig(o); }).catch((e) => setErr(e.message));
   }, []);
-  if (!vals) return err ? <p className="bk-error">{err}</p> : <div className="loading-screen"><Loader2 size={28} className="spinner" /></div>;
+
+  if (!vals) return err ? <div className="auth-alert" role="alert"><span>{err}</span></div> : <div className="loading-screen"><Loader2 size={28} className="spinner" /></div>;
+
+  const dirty = Object.keys(vals).some((k) => String(vals[k] ?? '') !== String(orig[k] ?? ''));
+  const set = (k, v) => { setVals({ ...vals, [k]: v }); setMsg(''); };
+
+  const validate = () => {
+    const wa = String(vals.wa_number || '').replace(/[\s-]/g, '');
+    if (wa && !/^62\d{8,13}$/.test(wa)) return 'Nomor WhatsApp harus diawali 62 dan hanya berisi angka, contoh 6281234567890.';
+    for (const k of ['studio_email', 'admin_notify_email']) if (vals[k] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals[k])) return `Format email "${vals[k]}" tidak valid.`;
+    for (const k of ['instagram_url', 'tiktok_url', 'youtube_url']) if (vals[k] && !/^https?:\/\//i.test(vals[k])) return 'Link media sosial harus diawali https://';
+    for (const k of ['refund_full_days', 'settlement_due_days']) if (vals[k] !== '' && !(Number(vals[k]) >= 0)) return 'Jumlah hari harus angka 0 atau lebih.';
+    return '';
+  };
+
   const save = async (e) => {
     e.preventDefault(); setMsg(''); setErr('');
-    try { await saveSettings(vals); setMsg('Tersimpan. Muat ulang halaman publik untuk melihat perubahan.'); } catch (x) { setErr(x.message); }
+    const v = validate();
+    if (v) { setErr(v); return; }
+    setBusy(true);
+    try {
+      const clean = { ...vals, wa_number: String(vals.wa_number || '').replace(/[\s-]/g, '') };
+      await saveSettings(clean);
+      setVals(clean); setOrig(clean);
+      setMsg('Pengaturan disimpan. Halaman publik memakai nilai baru setelah dimuat ulang.');
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
+
+  const missing = IMPORTANT.filter((k) => !String(vals[k] || '').trim());
+
   return (
-    <form className="adm-form" onSubmit={save}>
-      {Object.keys(SETTING_LABEL).map((k) => <label key={k} className="bk-field">{SETTING_LABEL[k]}<input value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} /></label>)}
-      {msg && <p className="bk-note">{msg}</p>}{err && <p className="bk-error">{err}</p>}
-      <div className="adm-actions"><button className="btn-primary">Simpan pengaturan</button></div>
+    <form className="cnt-settings" onSubmit={save}>
+      {missing.length > 0 && (
+        <div className="bko-alert"><AlertTriangle size={16} /><span>Masih kosong: {missing.map((k) => SETTING_GROUPS.flatMap(([, f]) => f).find(([key]) => key === k)[1]).join(', ')}. {missing.includes('wa_number') && 'Tanpa nomor WhatsApp, tombol “Chat WhatsApp” di situs tidak berfungsi.'}</span></div>
+      )}
+
+      {SETTING_GROUPS.map(([title, fields]) => (
+        <section key={title} className="cnt-group">
+          <h3>{title}</h3>
+          <div className="cnt-fields">
+            {fields.map(([k, label, type, ph, hint]) => {
+              const empty = IMPORTANT.includes(k) && !String(vals[k] || '').trim();
+              const isUrl = type === 'url' && /^https?:\/\//i.test(vals[k] || '');
+              return (
+                <label key={k} className={`bk-field ${type === 'textarea' ? 'wide' : ''} ${empty ? 'empty' : ''}`}>
+                  <span className="cnt-label">{label}{empty && <em className="cnt-req">kosong</em>}</span>
+                  <span className="cnt-input">
+                    {type === 'textarea'
+                      ? <textarea className="adm-input" rows={2} value={vals[k] ?? ''} placeholder={ph} onChange={(e) => set(k, e.target.value)} />
+                      : <input className="adm-input" type={type === 'number' ? 'number' : type === 'tel' ? 'tel' : 'text'} inputMode={type === 'tel' ? 'numeric' : undefined} min={type === 'number' ? 0 : undefined} value={vals[k] ?? ''} placeholder={ph} onChange={(e) => set(k, e.target.value)} />}
+                    {type === 'number' && <span className="cnt-suffix">hari</span>}
+                    {isUrl && <a className="btn-icon" href={vals[k]} target="_blank" rel="noreferrer" aria-label="Buka link"><ExternalLink size={15} /></a>}
+                  </span>
+                  {hint && <small className="cus-hint">{type === 'number' ? `${vals[k] || '…'} ${hint}` : hint}</small>}
+                </label>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <div className="cnt-savebar">
+        <span>{err ? <span className="cnt-err">{err}</span> : msg ? <span className="cnt-ok">{msg}</span> : dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua perubahan tersimpan.'}</span>
+        <div className="adm-actions">
+          {dirty && <button type="button" className="btn-secondary" onClick={() => { setVals(orig); setErr(''); }} disabled={busy}>Batalkan</button>}
+          <button className="btn-primary" disabled={!dirty || busy}>{busy ? <><Loader2 size={16} className="spinner" /> Menyimpan…</> : <><Save size={16} /> Simpan pengaturan</>}</button>
+        </div>
+      </div>
     </form>
   );
 }

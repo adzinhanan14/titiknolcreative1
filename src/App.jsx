@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, PublicRoute } from './components/ProtectedRoute';
@@ -8,29 +10,35 @@ import VerifyEmail from './pages/VerifyEmail';
 import AuthCallback from './pages/AuthCallback';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
-import CustomerDashboard from './pages/CustomerDashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import NewBooking from './pages/NewBooking';
-import BookingDetail from './pages/BookingDetail';
 import Unauthorized from './pages/Unauthorized';
 import About from './pages/About';
 import Portfolio from './pages/Portfolio';
 import Services from './pages/Services';
 import Contact from './pages/Contact';
-import Invoice from './pages/Invoice';
 import AdminLayout from './components/AdminLayout';
 import AppShell from './components/AppShell';
-import AdminBookings from './pages/AdminBookings';
-import AdminSchedule from './pages/AdminSchedule';
-import AdminServices from './pages/AdminServices';
-import AdminPayments from './pages/AdminPayments';
-import AdminCustomers from './pages/AdminCustomers';
-import AdminContent from './pages/AdminContent';
-import AdminReports from './pages/AdminReports';
 import './styles.css';
 import './app.css';
 import './theme.css';
 import './ui.css';
+
+// Halaman dashboard & admin dimuat terpisah (code-splitting) agar beranda lebih cepat.
+const CustomerDashboard = lazy(() => import('./pages/CustomerDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const NewBooking = lazy(() => import('./pages/NewBooking'));
+const BookingDetail = lazy(() => import('./pages/BookingDetail'));
+const Invoice = lazy(() => import('./pages/Invoice'));
+const AdminBookings = lazy(() => import('./pages/AdminBookings'));
+const AdminSchedule = lazy(() => import('./pages/AdminSchedule'));
+const AdminServices = lazy(() => import('./pages/AdminServices'));
+const AdminPayments = lazy(() => import('./pages/AdminPayments'));
+const AdminCustomers = lazy(() => import('./pages/AdminCustomers'));
+const AdminContent = lazy(() => import('./pages/AdminContent'));
+const AdminReports = lazy(() => import('./pages/AdminReports'));
+
+function PageLoading() {
+  return <div className="loading-screen" role="status"><Loader2 size={32} className="spinner" /><p>Memuat halaman...</p></div>;
+}
 
 // Layout route harus merender <Outlet /> agar halaman anaknya tampil.
 function PublicLayout() {
@@ -44,6 +52,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/tentang" element={<About />} />
@@ -57,10 +66,13 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/auth/verify-email" element={<VerifyEmail />} />
-            <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route path="/auth/reset-password" element={<ResetPassword />} />
           </Route>
+
+          {/* Halaman ini justru dibuka SAAT link email membuat sesi login,
+              jadi tidak boleh dibungkus PublicRoute (yang mengalihkan user login ke /dashboard). */}
+          <Route path="/auth/verify-email" element={<VerifyEmail />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/auth/reset-password" element={<ResetPassword />} />
 
           <Route element={<PrivateLayout allowedRoles={['customer']} />}>
             <Route element={<AppShell />}>
@@ -87,6 +99,7 @@ export default function App() {
           <Route path="/unauthorized" element={<Unauthorized />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

@@ -1,405 +1,337 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  Calendar,
-  Download,
-  Loader2,
-  X,
-  FileText,
-  ChevronLeft,
-  ChevronRight,
+  Download, Loader2, X, FileText, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Minus, Inbox, CalendarDays, Receipt,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import {
-  fetchMonthlyReport,
-  fetchAdminStats,
-  rupiah,
-  fmtDate,
-  BOOKING_STATUS_LABEL,
-} from "../lib/api";
+import { fetchMonthlyReport, rupiah, fmtDate, hhmm, todayJakarta, STATUS_LABEL } from "../lib/api";
+
+const TYPE_LABEL = { full: "Bayar penuh", dp: "DP 50%", settlement: "Pelunasan" };
+const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", manual: "Manual" };
+const methodLabel = (m) => METHOD_LABEL[m] || (m ? m.toUpperCase() : "-");
+const DEAD = ["cancelled", "expired"];
+const wibDay = (iso) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", day: "numeric" }).format(new Date(iso)));
+const dtf = (iso) => (iso ? new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "-");
+const monthLabel = ({ y, m }) => new Date(y, m - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+const shift = ({ y, m }, d) => { const t = y * 12 + (m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 }; };
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : n >= 1e3 ? `${Math.round(n / 1e3)} rb` : String(n));
+
+// Ringkasan satu bulan dari data mentah.
+function summarize(r, ym) {
+  const live = r.bookings.filter((b) => !DEAD.includes(b.status));
+  const paid = r.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const refunded = r.payments.filter((p) => p.refund_status === "processed").reduce((s, p) => s + Number(p.refund_amount || 0), 0);
+  const value = live.reduce((s, b) => s + Number(b.total_price || 0), 0);
+  const open = r.slots.filter((s) => s.status !== "closed").length;
+  const booked = r.slots.filter((s) => s.status === "booked").length;
+  const days = new Date(ym.y, ym.m, 0).getDate();
+  const daily = Array.from({ length: days }, (_, i) => ({ day: i + 1, amount: 0, n: 0 }));
+  for (const p of r.payments) if (p.paid_at) { const d = daily[wibDay(p.paid_at) - 1]; if (d) { d.amount += Number(p.amount || 0); d.n += 1; } }
+  const pk = {};
+  for (const b of live) {
+    const k = b.package?.name || "Lainnya";
+    (pk[k] ||= { name: k, n: 0, value: 0 }).n += 1;
+    pk[k].value += Number(b.total_price || 0);
+  }
+  const types = {};
+  for (const p of r.payments) types[p.payment_type] = (types[p.payment_type] || 0) + Number(p.amount || 0);
+  return {
+    live, paid, refunded, net: paid - refunded, value, avg: live.length ? Math.round(value / live.length) : 0,
+    cancelled: r.bookings.length - live.length, open, booked, occ: open ? Math.round((booked / open) * 100) : null,
+    daily, packages: Object.values(pk).sort((a, b) => b.value - a.value), types,
+  };
+}
+
+function Delta({ now, prev, unit = "%" }) {
+  if (prev == null) return null;
+  if (!prev && !now) return <span className="rep-delta flat"><Minus size={12} />sama</span>;
+  if (!prev) return <span className="rep-delta up"><TrendingUp size={12} />baru</span>;
+  const pct = Math.round(((now - prev) / prev) * 100);
+  if (unit === "pt") {
+    const d = now - prev;
+    return <span className={`rep-delta ${d > 0 ? "up" : d < 0 ? "down" : "flat"}`}>{d > 0 ? <TrendingUp size={12} /> : d < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}{d > 0 ? "+" : ""}{d} poin</span>;
+  }
+  return <span className={`rep-delta ${pct > 0 ? "up" : pct < 0 ? "down" : "flat"}`}>{pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}{pct > 0 ? "+" : ""}{pct}%</span>;
+}
 
 export default function AdminReports() {
   const { isCustomer } = useAuth();
-  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
-  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-  const [report, setReport] = useState({ bookings: [], payments: [] });
-  const [stats, setStats] = useState(null);
+  const today = todayJakarta();
+  const thisMonth = { y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) };
+  const [ym, setYm] = useState(thisMonth);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const [list, setList] = useState("sessions");
+  const [hover, setHover] = useState(null);
 
   useEffect(() => {
-    const loadReport = async () => {
-      try {
-        const [reportRes, statsRes] = await Promise.all([
-          fetchMonthlyReport(currentMonth, currentYear),
-          fetchAdminStats(),
-        ]);
-        setReport(reportRes);
-        setStats(statsRes);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadReport();
-  }, [currentMonth, currentYear]);
+    let alive = true;
+    setLoading(true);
+    setError("");
+    const prev = shift(ym, -1);
+    Promise.all([fetchMonthlyReport(ym.m, ym.y), fetchMonthlyReport(prev.m, prev.y)])
+      .then(([cur, old]) => { if (alive) setData({ ym, cur, s: summarize(cur, ym), p: summarize(old, prev) }); })
+      .catch((err) => { if (alive) setError(err.message); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [ym.y, ym.m]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isThisMonth = ym.y === thisMonth.y && ym.m === thisMonth.m;
+  const fileBase = `laporan-titiknol-${ym.y}-${String(ym.m).padStart(2, "0")}`;
+
+  const sessions = useMemo(() => (data ? [...data.cur.bookings].sort((a, b) => `${a.booking_date}${a.start_time}`.localeCompare(`${b.booking_date}${b.start_time}`)) : []), [data]);
+
+  if (isCustomer) return <div>Akses ditolak</div>;
+
+  const handleExportCSV = () => {
+    if (!data) return;
+    const { s, cur } = data;
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      [`Laporan bulanan Titiknol Creative - ${monthLabel(ym)}`], [],
+      ["Ringkasan"], ["Uang masuk", s.paid], ["Refund", s.refunded], ["Pendapatan bersih", s.net],
+      ["Sesi (tidak termasuk batal)", s.live.length], ["Batal/kedaluwarsa", s.cancelled], ["Nilai pesanan", s.value],
+      ["Okupansi slot", s.occ == null ? "-" : `${s.occ}%`], [],
+      ["Sesi"], ["Tanggal", "Jam", "Kode", "Pelanggan", "Paket", "Status", "Total"],
+      ...sessions.map((b) => [b.booking_date, hhmm(b.start_time), b.booking_code, b.customer_name || b.customer?.full_name || "", b.package?.name || "", STATUS_LABEL[b.status] || b.status, b.total_price]),
+      [], ["Pembayaran masuk"], ["Dibayar", "Kode", "Pelanggan", "Paket", "Tipe", "Metode", "Jumlah", "Refund"],
+      ...cur.payments.map((p) => [dtf(p.paid_at), p.booking?.booking_code || "", p.booking?.customer_name || "", p.booking?.package?.name || "", TYPE_LABEL[p.payment_type] || p.payment_type, methodLabel(p.method), p.amount, p.refund_status === "processed" ? p.refund_amount : ""]),
+    ];
+    const csv = rows.map((r) => r.map(q).join(",")).join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }));
+    link.download = `${fileBase}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   const handleExportPDF = async () => {
-    setExporting(true);
+    if (!data) return;
+    setExporting("pdf");
     setError("");
     try {
-      // Dynamic import jsPDF
       const { jsPDF } = await import("jspdf");
+      const { s, cur } = data;
       const doc = new jsPDF();
+      let y = 20;
+      const line = (text, x = 20, size = 10, bold = false) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); doc.text(String(text), x, y); };
+      const table = (head, widths, rows) => {
+        const row = (cells, bold) => {
+          if (y > 280) { doc.addPage(); y = 20; }
+          let x = 20;
+          doc.setFont("helvetica", bold ? "bold" : "normal");
+          doc.setFontSize(8);
+          cells.forEach((c, i) => { doc.text(doc.splitTextToSize(String(c ?? ""), widths[i] - 2)[0] || "", x, y); x += widths[i]; });
+          y += 6;
+        };
+        row(head, true);
+        doc.setDrawColor(200); doc.line(20, y - 4.5, 190, y - 4.5);
+        rows.forEach((r) => row(r, false));
+      };
 
-      const monthName = new Date(currentYear, currentMonth - 1).toLocaleDateString("id-ID", {
-        month: "long",
-        year: "numeric",
-      });
-
-      // Title
-      doc.setFontSize(20);
-      doc.text("Titiknol Creative", 20, 20);
-      doc.setFontSize(14);
-      doc.text(`Laporan Bulanan - ${monthName}`, 20, 30);
-
-      // Summary
-      const totalBookings = report.bookings.length;
-      const totalRevenue = report.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-      const dpPayments = report.payments.filter((p) => p.payment_type === "dp").length;
-      const fullPayments = report.payments.filter((p) => p.payment_type === "full").length;
-      const settlementPayments = report.payments.filter((p) => p.payment_type === "settlement").length;
-
-      doc.setFontSize(12);
-      let y = 45;
-      doc.text("Ringkasan:", 20, y);
+      line("Titiknol Creative", 20, 18, true); y += 8;
+      line(`Laporan bulanan - ${monthLabel(ym)}`, 20, 12); y += 12;
+      line("Ringkasan", 20, 11, true); y += 7;
+      [["Uang masuk", rupiah(s.paid)], ["Refund", rupiah(s.refunded)], ["Pendapatan bersih", rupiah(s.net)], ["Sesi", `${s.live.length} (batal/kedaluwarsa: ${s.cancelled})`], ["Nilai pesanan", rupiah(s.value)], ["Okupansi slot", s.occ == null ? "-" : `${s.occ}% (${s.booked} dari ${s.open} slot)`]]
+        .forEach(([k, v]) => { line(k, 24); line(v, 80); y += 6; });
+      y += 6;
+      line(`Sesi (${sessions.length})`, 20, 11, true); y += 7;
+      if (sessions.length) table(["Tanggal", "Kode", "Pelanggan", "Paket", "Status", "Total"], [28, 32, 36, 26, 24, 24], sessions.map((b) => [`${fmtDate(b.booking_date, { day: "numeric", month: "short" })} ${hhmm(b.start_time)}`, b.booking_code, b.customer_name || b.customer?.full_name || "", b.package?.name || "", STATUS_LABEL[b.status] || b.status, rupiah(b.total_price)]));
+      else { line("Tidak ada sesi.", 24); y += 6; }
       y += 8;
-      doc.text(`Total Booking: ${totalBookings}`, 25, y);
-      y += 7;
-      doc.text(`Total Revenue: ${rupiah(totalRevenue)}`, 25, y);
-      y += 7;
-      doc.text(`DP Dibayar: ${dpPayments} transaksi`, 25, y);
-      y += 7;
-      doc.text(`Pelunasan: ${settlementPayments} transaksi`, 25, y);
-      y += 7;
-      doc.text(`Bayar Lunas: ${fullPayments} transaksi`, 25, y);
-      y += 15;
-
-      // Bookings table
-      doc.setFontSize(12);
-      doc.text("Daftar Booking:", 20, y);
-      y += 8;
-
-      if (report.bookings.length === 0) {
-        doc.text("Tidak ada booking pada bulan ini", 25, y);
-      } else {
-        // Table header
-        doc.setFontSize(8);
-        const colWidths = [25, 40, 30, 25, 30, 30];
-        const headers = ["Kode", "Pelanggan", "Paket", "Tanggal", "Status", "Total"];
-        let x = 20;
-        headers.forEach((h, i) => {
-          doc.text(h, x, y);
-          x += colWidths[i];
-        });
-        y += 6;
-
-        // Table rows
-        doc.setFontSize(7);
-        report.bookings.forEach((b) => {
-          if (y > 270) {
-            doc.addPage();
-            y = 20;
-          }
-          x = 20;
-          const rowData = [
-            b.booking_code?.slice(0, 12) || "",
-            b.customer?.full_name?.slice(0, 20) || "",
-            b.package?.name?.slice(0, 18) || "",
-            fmtDate(b.booking_date),
-            BOOKING_STATUS_LABEL[b.status] || b.status,
-            rupiah(b.total_price),
-          ];
-          rowData.forEach((d, i) => {
-            doc.text(d, x, y);
-            x += colWidths[i];
-          });
-          y += 5;
-        });
-      }
-
-      y += 10;
-      // Payments table
-      doc.setFontSize(12);
-      doc.text("Daftar Pembayaran:", 20, y);
-      y += 8;
-
-      if (report.payments.length === 0) {
-        doc.text("Tidak ada pembayaran pada bulan ini", 25, y);
-      } else {
-        doc.setFontSize(8);
-        const colWidths2 = [25, 35, 30, 25, 25, 30];
-        const headers2 = ["Kode", "Pelanggan", "Paket", "Jumlah", "Tipe", "Tgl Bayar"];
-        let x = 20;
-        headers2.forEach((h, i) => {
-          doc.text(h, x, y);
-          x += colWidths2[i];
-        });
-        y += 6;
-
-        doc.setFontSize(7);
-        report.payments.forEach((p) => {
-          if (y > 270) {
-            doc.addPage();
-            y = 20;
-          }
-          x = 20;
-          const rowData = [
-            p.booking?.booking_code?.slice(0, 12) || "",
-            p.booking?.customer_name?.slice(0, 18) || "",
-            p.booking?.package?.name?.slice(0, 15) || "",
-            rupiah(p.amount),
-            p.payment_type === "dp" ? "DP" : p.payment_type === "full" ? "Lunas" : "Pelunasan",
-            p.paid_at ? fmtDate(p.paid_at) : "",
-          ];
-          rowData.forEach((d, i) => {
-            doc.text(d, x, y);
-            x += colWidths2[i];
-          });
-          y += 5;
-        });
-      }
-
-      doc.save(`laporan-titiknol-${currentYear}-${String(currentMonth).padStart(2, "0")}.pdf`);
+      if (y > 260) { doc.addPage(); y = 20; }
+      line(`Pembayaran masuk (${cur.payments.length})`, 20, 11, true); y += 7;
+      if (cur.payments.length) table(["Dibayar", "Kode", "Pelanggan", "Tipe", "Metode", "Jumlah"], [28, 32, 36, 24, 26, 24], cur.payments.map((p) => [dtf(p.paid_at), p.booking?.booking_code || "", p.booking?.customer_name || "", TYPE_LABEL[p.payment_type] || p.payment_type, methodLabel(p.method), rupiah(p.amount)]));
+      else line("Tidak ada pembayaran.", 24);
+      doc.save(`${fileBase}.pdf`);
     } catch (err) {
-      setError("Gagal export PDF: " + err.message);
+      setError("Gagal membuat PDF: " + err.message);
     } finally {
-      setExporting(false);
+      setExporting("");
     }
   };
 
-  const handleExportExcel = () => {
-    setExporting(true);
-    setError("");
-    try {
-      // Simple CSV export that can be opened in Excel
-      const monthName = new Date(currentYear, currentMonth - 1).toLocaleDateString("id-ID", {
-        month: "long",
-        year: "numeric",
-      });
-
-      let csv = `Laporan Bulanan Titiknol Creative - ${monthName}\n\n`;
-      csv += "Ringkasan\n";
-      const totalBookings = report.bookings.length;
-      const totalRevenue = report.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-      csv += `Total Booking,${totalBookings}\n`;
-      csv += `Total Revenue,${totalRevenue}\n\n`;
-
-      csv += "Booking\n";
-      csv += "Kode Booking,Pelanggan,Paket,Tanggal,Status,Total\n";
-      report.bookings.forEach((b) => {
-        csv += `"${b.booking_code}","${b.customer?.full_name || ""}","${b.package?.name || ""}","${fmtDate(b.booking_date)}","${BOOKING_STATUS_LABEL[b.status] || b.status}",${b.total_price}\n`;
-      });
-      csv += "\n";
-
-      csv += "Pembayaran\n";
-      csv += "Kode Booking,Pelanggan,Paket,Jumlah,Tipe,Tanggal Bayar\n";
-      report.payments.forEach((p) => {
-        const type = p.payment_type === "dp" ? "DP" : p.payment_type === "full" ? "Lunas" : "Pelunasan";
-        csv += `"${p.booking?.booking_code || ""}","${p.booking?.customer_name || ""}","${p.booking?.package?.name || ""}",${p.amount},"${type}","${p.paid_at ? fmtDate(p.paid_at) : ""}"\n`;
-      });
-
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `laporan-titiknol-${currentYear}-${String(currentMonth).padStart(2, "0")}.csv`;
-      link.click();
-    } catch (err) {
-      setError("Gagal export Excel: " + err.message);
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  if (isCustomer) {
-    return <div>Access denied</div>;
-  }
-
-  if (loading) {
-    return (
-      <div className="loading-screen">
-        <Loader2 size={32} className="spinner" />
-        <p>Memuat laporan...</p>
-      </div>
-    );
-  }
-
-  const monthName = new Date(currentYear, currentMonth - 1).toLocaleDateString("id-ID", {
-    month: "long",
-    year: "numeric",
-  });
-
-  const totalRevenue = report.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-  const dpCount = report.payments.filter((p) => p.payment_type === "dp").length;
-  const settlementCount = report.payments.filter((p) => p.payment_type === "settlement").length;
-  const fullCount = report.payments.filter((p) => p.payment_type === "full").length;
+  const s = data?.s;
+  const p = data?.p;
+  const maxDay = s ? Math.max(...s.daily.map((d) => d.amount), 1) : 1;
+  const maxPk = s ? Math.max(...s.packages.map((x) => x.value), 1) : 1;
+  const todayDay = isThisMonth ? Number(today.slice(8, 10)) : null;
+  const typeTotal = s ? Object.values(s.types).reduce((a, b) => a + b, 0) : 0;
 
   return (
-    <div className="admin-reports">
-      <div className="dashboard-section">
-        <div className="section-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <button className="btn-icon" onClick={() => setCurrentMonth((m) => m === 1 ? (setCurrentYear(y => y - 1), 12) : m - 1)} disabled={currentMonth === 1 && currentYear === 2020}>
-              <ChevronLeft size={20} />
-            </button>
-            <h2 style={{ margin: 0 }}>{monthName}</h2>
-            <button className="btn-icon" onClick={() => setCurrentMonth((m) => m === 12 ? (setCurrentYear(y => y + 1), 1) : m + 1)}>
-              <ChevronRight size={20} />
-            </button>
-          </div>
-          <div className="header-actions">
-            <button className="btn-secondary" onClick={handleExportExcel} disabled={exporting}>
-              <Download size={18} />
-              Export Excel (CSV)
-            </button>
-            <button className="btn-primary" onClick={handleExportPDF} disabled={exporting}>
-              <FileText size={18} />
-              Export PDF
-            </button>
-          </div>
+    <div className="adm bko rep">
+      <div className="bko-head pay-head">
+        <div>
+          <h2>Laporan</h2>
+          <p className="sch-sub">Ringkasan keuangan dan sesi per bulan, dibandingkan dengan bulan sebelumnya.</p>
         </div>
-
-        {error && (
-          <div className="auth-alert" role="alert">
-            <span>{error}</span>
-            <button onClick={() => setError("")} aria-label="Tutup">
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        <div className="stats-grid">
-          <article className="stat-card">
-            <div className="stat-icon bookings">
-              <Calendar size={24} />
-            </div>
-            <div className="stat-content">
-              <p className="stat-label">Total Booking</p>
-              <p className="stat-value">{report.bookings.length}</p>
-            </div>
-          </article>
-          <article className="stat-card">
-            <div className="stat-icon revenue">
-              <Download size={24} />
-            </div>
-            <div className="stat-content">
-              <p className="stat-label">Total Revenue</p>
-              <p className="stat-value">{rupiah(totalRevenue)}</p>
-            </div>
-          </article>
-          <article className="stat-card">
-            <div className="stat-icon pending">
-              <Calendar size={24} />
-            </div>
-            <div className="stat-content">
-              <p className="stat-label">DP Dibayar</p>
-              <p className="stat-value">{dpCount}</p>
-            </div>
-          </article>
-          <article className="stat-card">
-            <div className="stat-icon users">
-              <FileText size={24} />
-            </div>
-            <div className="stat-content">
-              <p className="stat-label">Pelunasan + Lunas</p>
-              <p className="stat-value">{settlementCount + fullCount}</p>
-            </div>
-          </article>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
-          {/* Bookings Table */}
-          <div className="bookings-table-container">
-            <h3 style={{ margin: "0 0 16px", fontSize: 16 }}>Booking ({report.bookings.length})</h3>
-            {report.bookings.length === 0 ? (
-              <div className="empty-state" style={{ padding: 32 }}>
-                <Calendar size={48} style={{ opacity: 0.5 }} />
-                <h3 style={{ margin: "12px 0 0" }}>Tidak ada booking</h3>
-              </div>
-            ) : (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Pelanggan</th>
-                    <th>Paket</th>
-                    <th>Tanggal</th>
-                    <th>Status</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.bookings.map((booking) => (
-                    <tr key={booking.id}>
-                      <td className="booking-id">{booking.booking_code}</td>
-                      <td>{booking.customer?.full_name || "-"}</td>
-                      <td>{booking.package?.name || "-"}</td>
-                      <td>{fmtDate(booking.booking_date)}</td>
-                      <td>
-                        <span className={`status-badge status-${booking.status}`}>
-                          {BOOKING_STATUS_LABEL[booking.status] || booking.status}
-                        </span>
-                      </td>
-                      <td>{rupiah(booking.total_price)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          {/* Payments Table */}
-          <div className="bookings-table-container">
-            <h3 style={{ margin: "0 0 16px", fontSize: 16 }}>Pembayaran ({report.payments.length})</h3>
-            {report.payments.length === 0 ? (
-              <div className="empty-state" style={{ padding: 32 }}>
-                <FileText size={48} style={{ opacity: 0.5 }} />
-                <h3 style={{ margin: "12px 0 0" }}>Tidak ada pembayaran</h3>
-              </div>
-            ) : (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Pelanggan</th>
-                    <th>Paket</th>
-                    <th>Jumlah</th>
-                    <th>Tipe</th>
-                    <th>Tgl Bayar</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.payments.map((payment) => (
-                    <tr key={payment.id}>
-                      <td className="booking-id">{payment.booking?.booking_code}</td>
-                      <td>{payment.booking?.customer_name || "-"}</td>
-                      <td>{payment.booking?.package?.name || "-"}</td>
-                      <td>{rupiah(payment.amount)}</td>
-                      <td>
-                        <span className="status-badge status-dp_paid">
-                          {payment.payment_type === "dp" ? "DP" : payment.payment_type === "full" ? "Lunas" : "Pelunasan"}
-                        </span>
-                      </td>
-                      <td>{payment.paid_at ? fmtDate(payment.paid_at) : "-"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+        <div className="pay-head-actions">
+          <button className="btn-secondary" onClick={handleExportCSV} disabled={!data || loading}><Download size={16} /> Excel (CSV)</button>
+          <button className="btn-secondary" onClick={handleExportPDF} disabled={!data || loading || !!exporting}>
+            {exporting === "pdf" ? <Loader2 size={16} className="spinner" /> : <FileText size={16} />} PDF
+          </button>
         </div>
       </div>
+
+      <div className="rep-month">
+        <button className="btn-icon" onClick={() => setYm(shift(ym, -1))} aria-label="Bulan sebelumnya"><ChevronLeft size={18} /></button>
+        <label className="rep-month-pick">
+          <CalendarDays size={16} />
+          <span>{monthLabel(ym)}</span>
+          <input type="month" value={`${ym.y}-${String(ym.m).padStart(2, "0")}`} onChange={(e) => { const [yy, mm] = e.target.value.split("-").map(Number); if (yy && mm) setYm({ y: yy, m: mm }); }} aria-label="Pilih bulan" />
+        </label>
+        <button className="btn-icon" onClick={() => setYm(shift(ym, 1))} aria-label="Bulan berikutnya"><ChevronRight size={18} /></button>
+        {!isThisMonth && <button className="btn-secondary small" onClick={() => setYm(thisMonth)}>Bulan ini</button>}
+        {loading && data && <Loader2 size={16} className="spinner rep-spin" />}
+      </div>
+
+      {error && (
+        <div className="auth-alert" role="alert"><span>{error}</span><button onClick={() => setError("")} aria-label="Tutup"><X size={16} /></button></div>
+      )}
+
+      {!data ? (
+        <div className="loading-screen"><Loader2 size={32} className="spinner" /><p>Memuat laporan...</p></div>
+      ) : (
+        <div className={loading ? "rep-body busy" : "rep-body"}>
+          <div className="sch-stats">
+            <div className="sch-stat available">
+              <span className="sch-stat-label"><i />Pendapatan bersih</span>
+              <b className="money">{rupiah(s.net)}</b>
+              <small><Delta now={s.net} prev={p.net} /> vs {monthLabel(shift(data.ym, -1)).split(" ")[0]}{s.refunded ? ` · refund ${rupiah(s.refunded)}` : ""}</small>
+            </div>
+            <div className="sch-stat booked">
+              <span className="sch-stat-label"><i />Sesi bulan ini</span>
+              <b>{s.live.length}</b>
+              <small><Delta now={s.live.length} prev={p.live.length} />{s.cancelled ? ` · ${s.cancelled} batal` : ""}</small>
+            </div>
+            <div className="sch-stat total">
+              <span className="sch-stat-label"><i />Nilai pesanan</span>
+              <b className="money">{rupiah(s.value)}</b>
+              <small>Rata-rata {rupiah(s.avg)} / sesi</small>
+            </div>
+            <div className="sch-stat held">
+              <span className="sch-stat-label"><i />Okupansi slot</span>
+              <b>{s.occ == null ? "—" : `${s.occ}%`}</b>
+              <small>{s.open ? <>{s.booked} dari {s.open} slot terisi {p.occ != null && s.occ != null && <Delta now={s.occ} prev={p.occ} unit="pt" />}</> : "Belum ada slot di bulan ini"}</small>
+            </div>
+          </div>
+
+          <div className="rep-grid">
+            <section className="rep-card rep-wide">
+              <header>
+                <h3>Uang masuk per hari</h3>
+                <span className="rep-total">{rupiah(s.paid)} <small>dari {data.cur.payments.length} transaksi</small></span>
+              </header>
+              {s.paid ? (
+                <div className="rep-chart" onMouseLeave={() => setHover(null)}>
+                  <div className="rep-axis">
+                    <span>{compact(maxDay)}</span><span>{compact(Math.round(maxDay / 2))}</span><span>0</span>
+                  </div>
+                  <div className="rep-bars" style={{ gridTemplateColumns: `repeat(${s.daily.length}, 1fr)` }}>
+                    <span className="rep-grid-line" style={{ bottom: "50%" }} />
+                    {s.daily.map((d) => (
+                      <button
+                        key={d.day}
+                        type="button"
+                        className={`rep-bar ${d.day === todayDay ? "today" : ""} ${hover === d.day ? "on" : ""}`}
+                        onMouseEnter={() => setHover(d.day)}
+                        onFocus={() => setHover(d.day)}
+                        aria-label={`${d.day} ${monthLabel(data.ym)}: ${rupiah(d.amount)}, ${d.n} transaksi`}
+                      >
+                        <i style={{ height: d.amount ? `${Math.max((d.amount / maxDay) * 100, 2)}%` : 0 }} />
+                        {hover === d.day && (
+                          <span className={`rep-tip ${d.day > s.daily.length - 6 ? "left" : ""}`}>
+                            <b>{d.day} {monthLabel(data.ym)}</b>{rupiah(d.amount)}<small>{d.n} transaksi</small>
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="rep-xlabels" style={{ gridTemplateColumns: `repeat(${s.daily.length}, 1fr)` }}>
+                    {s.daily.map((d) => <span key={d.day}>{d.day === 1 || d.day % 5 === 0 ? d.day : ""}</span>)}
+                  </div>
+                </div>
+              ) : (
+                <div className="sch-empty"><Inbox size={24} /><p>Belum ada pembayaran masuk di bulan ini.</p></div>
+              )}
+            </section>
+
+            <section className="rep-card">
+              <header><h3>Paket terlaris</h3><small>{s.live.length} sesi</small></header>
+              {s.packages.length ? (
+                <ul className="rep-hbars">
+                  {s.packages.map((x) => (
+                    <li key={x.name} title={`${x.name}: ${x.n} sesi, ${rupiah(x.value)}`}>
+                      <div><b>{x.name}</b><span>{x.n} sesi · {rupiah(x.value)}</span></div>
+                      <span className="rep-track"><i style={{ width: `${Math.max((x.value / maxPk) * 100, 3)}%` }} /></span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <div className="sch-empty"><Inbox size={24} /><p>Belum ada sesi.</p></div>}
+            </section>
+
+            <section className="rep-card">
+              <header><h3>Jenis pembayaran</h3><small>{rupiah(typeTotal)}</small></header>
+              {typeTotal ? (
+                <ul className="rep-hbars">
+                  {Object.entries(s.types).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+                    <li key={k} title={`${TYPE_LABEL[k] || k}: ${rupiah(v)}`}>
+                      <div><b>{TYPE_LABEL[k] || k}</b><span>{rupiah(v)} · {Math.round((v / typeTotal) * 100)}%</span></div>
+                      <span className="rep-track"><i style={{ width: `${Math.max((v / typeTotal) * 100, 3)}%` }} /></span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <div className="sch-empty"><Inbox size={24} /><p>Belum ada pembayaran.</p></div>}
+            </section>
+          </div>
+
+          <section className="rep-card">
+            <header>
+              <div className="bko-chips" role="tablist" aria-label="Daftar">
+                <button role="tab" aria-selected={list === "sessions"} className={`bko-chip ${list === "sessions" ? "on" : ""}`} onClick={() => setList("sessions")}><CalendarDays size={13} /> Sesi<span>{sessions.length}</span></button>
+                <button role="tab" aria-selected={list === "payments"} className={`bko-chip ${list === "payments" ? "on" : ""}`} onClick={() => setList("payments")}><Receipt size={13} /> Pembayaran masuk<span>{data.cur.payments.length}</span></button>
+              </div>
+            </header>
+
+            {list === "sessions" ? (
+              sessions.length ? (
+                <div className="adm-scroll"><table className="adm-table bko-table rep-table">
+                  <thead><tr><th>Jadwal sesi</th><th>Pesanan</th><th>Paket</th><th>Status</th><th className="r">Total</th></tr></thead>
+                  <tbody>
+                    {sessions.map((b) => (
+                      <tr key={b.id} className={DEAD.includes(b.status) ? "dim" : ""}>
+                        <td>{fmtDate(b.booking_date, { weekday: "short", day: "numeric", month: "short" })}<small>{hhmm(b.start_time)} WIB</small></td>
+                        <td><Link className="bko-code" to={`/admin/pesanan?q=${encodeURIComponent(b.booking_code)}`}>{b.booking_code}</Link><small>{b.customer_name || b.customer?.full_name || "-"}</small></td>
+                        <td>{b.package?.name || "-"}</td>
+                        <td><span className={`status-badge status-${b.status}`}>{STATUS_LABEL[b.status] || b.status}</span></td>
+                        <td className="r"><span className="bko-money">{rupiah(b.total_price)}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr><td colSpan={4}>Total nilai (tanpa batal/kedaluwarsa)</td><td className="r"><b>{rupiah(s.value)}</b></td></tr></tfoot>
+                </table></div>
+              ) : <div className="sch-empty"><Inbox size={24} /><p>Tidak ada sesi di {monthLabel(data.ym)}.</p></div>
+            ) : data.cur.payments.length ? (
+              <div className="adm-scroll"><table className="adm-table bko-table rep-table">
+                <thead><tr><th>Dibayar</th><th>Pesanan</th><th>Tipe</th><th className="r">Jumlah</th></tr></thead>
+                <tbody>
+                  {data.cur.payments.map((x) => (
+                    <tr key={x.id}>
+                      <td>{dtf(x.paid_at)}<small>{methodLabel(x.method)}</small></td>
+                      <td><Link className="bko-code" to={`/admin/pesanan?q=${encodeURIComponent(x.booking?.booking_code || "")}`}>{x.booking?.booking_code || "-"}</Link><small>{x.booking?.customer_name || "-"} · {x.booking?.package?.name || "-"}</small></td>
+                      <td>{TYPE_LABEL[x.payment_type] || x.payment_type}{x.refund_status === "processed" && <small className="warn">Refund {rupiah(x.refund_amount)}</small>}</td>
+                      <td className="r"><span className="bko-money">{rupiah(x.amount)}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr><td colSpan={3}>Total uang masuk</td><td className="r"><b>{rupiah(s.paid)}</b></td></tr></tfoot>
+              </table></div>
+            ) : <div className="sch-empty"><Inbox size={24} /><p>Tidak ada pembayaran masuk di {monthLabel(data.ym)}.</p></div>}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

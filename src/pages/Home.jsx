@@ -12,7 +12,7 @@ import TunnelGallery from '../components/tn/TunnelGallery';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   fetchSiteImages, fetchPackages, fetchServices, fetchPortfolio, fetchTestimonials,
-  subscribeToTables, rupiah,
+  subscribeToTables, rupiah, wasPrice,
 } from '../lib/api';
 import { splitList } from '../lib/format';
 
@@ -193,8 +193,8 @@ function HomeContent({ onHeroImages }) {
       chl.to({}, { duration: 0.6 });
 
       /* 5. Kalimat besar: kata menyala dari rose redup ke putih */
-      gsap.fromTo(q('.tn-statement .tn-wd'), { opacity: 0.16, color: '#853953' }, {
-        opacity: 1, color: '#F3F4F4', stagger: 0.1, ease: 'none',
+      gsap.fromTo(q('.tn-statement .tn-wd'), { opacity: 0.16, color: '#D81F26' }, {
+        opacity: 1, color: '#FFFFFF', stagger: 0.1, ease: 'none',
         scrollTrigger: { trigger: '.tn-statement-text', start: 'top 80%', end: 'bottom 40%', scrub: true },
       });
       gsap.fromTo('.tn-statement-media', { yPercent: 25 }, { yPercent: -15, ease: 'none', scrollTrigger: { trigger: '.tn-statement', start: 'top bottom', end: 'bottom top', scrub: true } });
@@ -392,7 +392,7 @@ function HomeContent({ onHeroImages }) {
                 <div className="tn-pkg-img" data-cursor="view"><img src={p.img} alt={`Paket ${p.name}`} loading="lazy" /></div>
                 <div className="tn-pkg-body">
                   <h3 className="tn-serif">{p.name}</h3>
-                  <p className="tn-pkg-price">{rupiah(p.price)}</p>
+                  <p className="tn-pkg-price">{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</p>
                   <p className="tn-pkg-dp">DP 50% = {rupiah(Number(p.price) / 2)}{p.duration_minutes ? ` · ${p.duration_minutes} menit` : ''}</p>
                   {(splitList(p.facilities).length > 0 || p.description) && (
                     <ul className="tn-pkg-list">

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { splitList } from '../lib/format';
-import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, hhmm, fmtDate } from '../lib/api';
+import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate } from '../lib/api';
 
 export default function NewBooking() {
   const { user, profile } = useAuth();
@@ -37,14 +37,26 @@ export default function NewBooking() {
       .finally(() => setLoading(false));
   }, []);
 
+  const pkg = packages.find((p) => p.id === pkgId);
+  const needMinutes = Number(pkg?.duration_minutes) || 0;
+
+  // Hanya slot yang cukup panjang untuk durasi paket terpilih (aturan yang sama dicek di server).
   const days = useMemo(() => {
     const m = new Map();
-    slots.forEach((s) => m.set(s.slot_date, [...(m.get(s.slot_date) || []), s]));
+    const toMin = (t) => { const [h, mi] = String(t).split(':').map(Number); return h * 60 + mi; };
+    slots
+      .filter((s) => !needMinutes || toMin(s.end_time) - toMin(s.start_time) >= needMinutes)
+      .forEach((s) => m.set(s.slot_date, [...(m.get(s.slot_date) || []), s]));
     return m;
-  }, [slots]);
+  }, [slots, needMinutes]);
+
+  // Paket diganti → slot yang dipilih bisa jadi tidak muat lagi
+  useEffect(() => {
+    if (date && !days.has(date)) { setDate(''); setSlotId(''); }
+    else if (slotId && !(days.get(date) || []).some((s) => s.id === slotId)) setSlotId('');
+  }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shownPkgs = svcId ? packagesForService(packages, svcId) : packages;
-  const pkg = packages.find((p) => p.id === pkgId);
   const total = pkg ? Number(pkg.price) : 0;
   const pay = scheme === 'dp' ? total / 2 : total;
   const needPhone = !profile?.phone;
@@ -93,7 +105,7 @@ export default function NewBooking() {
               <label key={p.id} className={`bk-card ${pkgId === p.id ? 'on' : ''}`}>
                 <input type="radio" name="pkg" value={p.id} checked={pkgId === p.id} onChange={() => setPkgId(p.id)} />
                 <b>{p.name}</b>
-                <span>{rupiah(p.price)}</span>
+                <span>{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</span>
                 {p.duration_minutes && <small>{p.duration_minutes} menit</small>}
                 {p.facilities && <small>{splitList(p.facilities).join(' · ')}</small>}
               </label>

@@ -5,7 +5,7 @@ import { ChevronLeft, Play, Check, Clock, Image } from 'lucide-react';
 import { fetchService } from '../lib/api';
 import { fetchPackagesWithCategory } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { rupiah } from '../lib/api';
+import { rupiah, wasPrice } from '../lib/api';
 
 export default function ServiceDetail() {
   const { id } = useParams();
@@ -125,6 +125,7 @@ export default function ServiceDetail() {
                       <div className="flex justify-between items-baseline mb-2">
                         <h3 className="text-lg font-semibold">{p.name}</h3>
                         <span className="text-xl font-mono text-[#c9a36e]">
+                          {wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}
                           {rupiah(p.price)}
                         </span>
                       </div>

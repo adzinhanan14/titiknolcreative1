@@ -17,6 +17,7 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [passwordStrength, setPasswordStrength] = useState(0);
+  const [agreed, setAgreed] = useState(false);
 
   const validateForm = () => {
     if (!formData.fullName.trim()) {
@@ -37,6 +38,10 @@ export default function Register() {
     }
     if (formData.password !== formData.confirmPassword) {
       setFormError('Kata sandi tidak sama');
+      return false;
+    }
+    if (!agreed) {
+      setFormError('Centang persetujuan ketentuan layanan terlebih dahulu');
       return false;
     }
     return true;
@@ -174,7 +179,7 @@ export default function Register() {
                 ))}
               </div>
               <span className="strength-text">
-                {['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'][passwordStrength] || 'Enter password'}
+                {formData.password ? ['Sangat lemah', 'Lemah', 'Cukup', 'Kuat', 'Sangat kuat'][passwordStrength] : 'Masukkan kata sandi'}
               </span>
             </div>
             <ul className="password-requirements">
@@ -209,7 +214,10 @@ export default function Register() {
             <label className="checkbox-wrapper">
               <input
                 type="checkbox"
+                checked={agreed}
+                onChange={(e) => { setAgreed(e.target.checked); if (formError) setFormError(''); }}
                 required
+                disabled={loading}
               />
               <span>
                 Saya setuju dengan ketentuan layanan dan kebijakan pembatalan studio

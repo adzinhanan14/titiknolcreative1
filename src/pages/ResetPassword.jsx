@@ -13,21 +13,42 @@ export default function ResetPassword() {
   const [success, setSuccess] = useState(false);
   const [validToken, setValidToken] = useState(null);
 
+  // Link reset dari Supabase bisa datang dalam 3 bentuk:
+  //  1) ?token_hash=...&type=recovery (template email kustom)  → verifyOtp
+  //  2) ?code=...                     (alur PKCE)               → exchangeCodeForSession
+  //  3) #access_token=...&type=recovery (alur implicit, bawaan) → sesi dibuat otomatis oleh supabase-js
   useEffect(() => {
-    const checkToken = async () => {
-      if (!isSupabaseConfigured) return;
-      const { data, error } = await supabase.auth.verifyOtp({
-        token_hash: searchParams.get('token_hash') || '',
-        type: 'recovery',
-      });
-      if (error || !data.user) {
-        setValidToken(false);
-        setError('Invalid or expired reset link. Please request a new one.');
-      } else {
-        setValidToken(true);
+    if (!isSupabaseConfigured) { setValidToken(false); setError('Supabase belum dikonfigurasi.'); return; }
+    let done = false;
+    const ok = () => { if (!done) { done = true; setValidToken(true); } };
+    const fail = () => { if (!done) { done = true; setValidToken(false); setError('Link reset tidak valid atau sudah kedaluwarsa. Silakan minta link baru.'); } };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session) ok();
+    });
+
+    (async () => {
+      const tokenHash = searchParams.get('token_hash');
+      const code = searchParams.get('code');
+      if (tokenHash) {
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        return error || !data.user ? fail() : ok();
       }
-    };
-    checkToken();
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (!error) return ok();
+        // supabase-js mungkin sudah menukar kode ini otomatis; cek sesinya
+      }
+      // beri waktu supabase-js membaca token dari URL (#access_token)
+      for (let i = 0; i < 10 && !done; i++) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) return ok();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      fail();
+    })();
+
+    return () => { done = true; subscription.unsubscribe(); };
   }, [searchParams]);
 
   const handleSubmit = async (e) => {
@@ -35,11 +56,11 @@ export default function ResetPassword() {
     setError('');
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError('Kata sandi minimal 8 karakter');
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError('Konfirmasi kata sandi tidak sama');
       return;
     }
 
@@ -47,6 +68,7 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
+      await supabase.auth.signOut(); // minta masuk ulang dengan kata sandi baru
       setSuccess(true);
     } catch (err) {
       setError(err.message);
@@ -63,14 +85,14 @@ export default function ResetPassword() {
             <Link to="/" className="brand">
               <img className="auth-logo" src="/landing/logo.png" alt="titiknol creative" width="1200" height="222" />
             </Link>
-            <h1>Invalid Link</h1>
+            <h1>Link tidak valid</h1>
           </div>
           <div className="auth-alert" role="alert">
             <AlertCircle size={18} />
             <span>{error}</span>
           </div>
           <p className="auth-footer">
-            <Link to="/forgot-password">Request a new reset link</Link>
+            <Link to="/forgot-password">Minta link reset baru</Link>
           </p>
         </div>
       </div>
@@ -82,7 +104,7 @@ export default function ResetPassword() {
       <div className="auth-page">
         <div className="auth-container callback">
           <Loader2 size={40} className="spinner large" />
-          <h2>Verifying reset link...</h2>
+          <h2>Memeriksa link reset...</h2>
         </div>
       </div>
     );
@@ -101,10 +123,10 @@ export default function ResetPassword() {
             <div className="success-icon">
               <CheckCircle size={48} />
             </div>
-            <h2>Password updated!</h2>
-            <p>Your password has been successfully changed.</p>
+            <h2>Kata sandi diperbarui!</h2>
+            <p>Kata sandimu berhasil diganti.</p>
             <Link to="/login" className="auth-submit">
-              Sign in with new password
+              Masuk dengan kata sandi baru
             </Link>
           </div>
         </div>
@@ -116,11 +138,11 @@ export default function ResetPassword() {
     <div className="auth-page">
       <div className="auth-container">
         <div className="auth-header">
-          <Link to="/" className="brand" aria-label="Back to home">
+          <Link to="/" className="brand" aria-label="Kembali ke beranda">
             <img className="auth-logo" src="/landing/logo.png" alt="titiknol creative" width="1200" height="222" />
           </Link>
-          <h1>Reset your password</h1>
-          <p>Enter your new password below</p>
+          <h1>Atur ulang kata sandi</h1>
+          <p>Masukkan kata sandi barumu di bawah ini</p>
         </div>
 
         {error && (
@@ -132,7 +154,7 @@ export default function ResetPassword() {
 
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
-            <label htmlFor="password">New Password</label>
+            <label htmlFor="password">Kata sandi baru</label>
             <div className="input-wrapper">
               <Lock size={18} className="input-icon" />
               <input
@@ -149,7 +171,7 @@ export default function ResetPassword() {
                 type="button"
                 className="toggle-password"
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -157,7 +179,7 @@ export default function ResetPassword() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="confirmPassword">Confirm New Password</label>
+            <label htmlFor="confirmPassword">Ulangi kata sandi baru</label>
             <div className="input-wrapper">
               <Lock size={18} className="input-icon" />
               <input
@@ -177,16 +199,16 @@ export default function ResetPassword() {
             {loading ? (
               <>
                 <Loader2 size={18} className="spinner" />
-                Updating...
+                Menyimpan...
               </>
             ) : (
-              'Update password'
+              'Simpan kata sandi'
             )}
           </button>
         </form>
 
         <p className="auth-footer">
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">Kembali ke halaman masuk</Link>
         </p>
       </div>
     </div>
