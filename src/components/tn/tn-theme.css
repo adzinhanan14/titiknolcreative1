@@ -196,7 +196,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-testi-dot[aria-current="true"]::before { background: var(--tn-rose-light); }
 
 /* ---------- 9. Penutup ---------- */
-.tn-home .tn-footer { display: grid; justify-items: center; text-align: center; gap: 22px; padding: 20vh var(--tn-gutter) 5vh; background: linear-gradient(180deg, var(--tn-bg) 0%, var(--tn-bg-deep) 100%); color: var(--tn-text); }
+.tn-home .tn-footer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 22px; padding: 20vh var(--tn-gutter) 5vh; background: linear-gradient(180deg, var(--tn-bg) 0%, var(--tn-bg-deep) 100%); color: var(--tn-text); }
 .tn-footer-title { font-size: clamp(3.6rem, 8.5vw, 8.6rem); line-height: .98; }
 .tn-footer-media { width: min(84vw, 1100px); aspect-ratio: 21 / 9; overflow: hidden; margin-top: 4vh; border-radius: 4px; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 35%); mask-image: linear-gradient(180deg, transparent 0%, #000 35%); }
 .tn-footer-media img { width: 100%; height: 100%; object-fit: cover; }
