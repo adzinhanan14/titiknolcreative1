@@ -12,8 +12,9 @@ import TunnelGallery from '../components/tn/TunnelGallery';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   fetchSiteImages, fetchPackages, fetchServices, fetchPortfolio, fetchTestimonials,
-  subscribeToTables, rupiah, wasPrice,
+  subscribeToTables, rupiah, wasPrice, waLink,
 } from '../lib/api';
+import { useSettings } from '../lib/useSettings';
 import { splitList } from '../lib/format';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -126,8 +127,8 @@ function HomeContent({ onHeroImages }) {
     const ctx = gsap.context(() => {
       // Huruf judul muncul dari blur, kiri ke kanan
       gsap.from('.tn-hero-title .tn-c', { opacity: 0, filter: 'blur(14px)', yPercent: 30, duration: 1.4, ease: 'power3.out', stagger: 0.035, delay: 0.2 });
-      gsap.from('.tn-hero-media', { opacity: 0, scale: 0.92, duration: 1.8, ease: 'expo.out', delay: 0.35 });
-      gsap.from('.tn-hero-sub', { opacity: 0, y: 12, duration: 1, ease: 'power2.out', delay: 1 });
+      gsap.from('.tn-hero-media img', { opacity: 0, scale: 1.12, duration: 1.8, ease: 'expo.out', delay: 0.35 });
+      gsap.from('.tn-hero-sub span', { opacity: 0, y: 12, duration: 1, ease: 'power2.out', delay: 1 });
     }, el);
     return () => ctx.revert();
   }, [reduce]);
@@ -144,11 +145,18 @@ function HomeContent({ onHeroImages }) {
 
     const ctx = gsap.context(() => {
       /* 1. Hero: foto membesar memenuhi layar, judul larut huruf demi huruf */
-      gsap.timeline({ scrollTrigger: pinStage('.tn-hero', '.tn-hero-pin') })
-        .fromTo('.tn-hero-media', { scale: 1, borderRadius: 14 }, { scale: () => Math.max(window.innerWidth / el.querySelector('.tn-hero-media').offsetWidth, window.innerHeight / el.querySelector('.tn-hero-media').offsetHeight) * 1.02, borderRadius: 0, ease: 'power1.inOut', duration: 1, immediateRender: false }, 0)
-        .fromTo('.tn-hero-title .tn-c', { opacity: 1, filter: 'blur(0px)', yPercent: 0 }, { opacity: 0, filter: 'blur(14px)', yPercent: -20, ease: 'none', stagger: 0.015, duration: 0.4, immediateRender: false }, 0)
-        .fromTo('.tn-hero-sub', { opacity: 1 }, { opacity: 0, duration: 0.2, immediateRender: false }, 0)
-        .to('.tn-hero-shade', { opacity: 1, duration: 0.35, ease: 'none' }, 0.65);
+      // Target scroll (wadah) dipisah dari target intro (huruf, img, span) agar tidak saling menimpa.
+      const heroMedia = () => el.querySelector('.tn-hero-media');
+      gsap.timeline({ scrollTrigger: { ...pinStage('.tn-hero', '.tn-hero-pin'), scrub: true } })
+        .fromTo('.tn-hero-title', { autoAlpha: 1, filter: 'blur(0px)', yPercent: 0 }, { autoAlpha: 0, filter: 'blur(14px)', yPercent: -25, ease: 'none', duration: 0.3, immediateRender: false }, 0)
+        .fromTo('.tn-hero-sub', { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', duration: 0.15, immediateRender: false }, 0)
+        .fromTo('.tn-hero-media', { scale: 1, y: 0, borderRadius: 14 }, {
+          scale: () => { const m = heroMedia(); return Math.max(window.innerWidth / m.offsetWidth, window.innerHeight / m.offsetHeight) * 1.04; },
+          y: () => { const m = heroMedia(); return el.querySelector('.tn-hero-pin').offsetHeight / 2 - (m.offsetTop + m.offsetHeight / 2); },
+          borderRadius: 0, ease: 'power2.inOut', duration: 0.7, immediateRender: false,
+        }, 0)
+        .to('.tn-hero-shade', { opacity: 1, duration: 0.25, ease: 'none' }, 0.72)
+        .set('.tn-hero-media', { autoAlpha: 0 }, 0.99);
 
       /* 2. Kalimat + kolase foto yang berdatangan lalu menyatu menjadi satu foto penuh */
       const tiles = q('.tn-tile');
@@ -254,7 +262,7 @@ function HomeContent({ onHeroImages }) {
           <h1 className="tn-hero-title tn-serif"><Chars lines={['Untuk Kamu yang', 'Menolak Biasa']} /></h1>
           <div className="tn-hero-media" data-cursor="view"><img src={heroAt(0)} alt="Karya titiknol creative" fetchPriority="high" /></div>
           <div className="tn-hero-shade" aria-hidden="true" />
-          <p className="tn-hero-sub">Studio foto prewedding, wedding, dan potret di Yogyakarta, sejak 2012.</p>
+          <p className="tn-hero-sub"><span>Studio foto prewedding, wedding, dan potret di Yogyakarta, sejak 2012.</span></p>
         </div>
       </section>
 
@@ -408,6 +416,7 @@ function HomeContent({ onHeroImages }) {
             ))}
           </div>
         ) : <p className="tn-muted">Paket akan tampil di sini setelah database terhubung.</p>}
+        <ContactCta />
       </section>
 
       {/* Testimoni (hanya bila ada data asli dari admin) */}
@@ -432,5 +441,31 @@ function HomeContent({ onHeroImages }) {
         </section>
       )}
     </main>
+  );
+}
+
+/* Ajakan konsultasi setelah daftar paket: langsung ke WhatsApp studio. */
+function ContactCta() {
+  const s = useSettings();
+  const studio = s.studio_name || 'titiknol creative';
+  const href = s.wa_number
+    ? waLink(s.wa_number, `Halo ${studio}, saya ingin konsultasi paket foto. Boleh dibantu info jadwal dan detail paketnya?`)
+    : null;
+  return (
+    <div className="tn-cta-wa">
+      <div>
+        <p className="tn-kicker">Masih bingung pilih paket?</p>
+        <h3 className="tn-serif">Konsultasi gratis dengan tim kami</h3>
+        <p className="tn-muted">Ceritakan konsep, tanggal, dan lokasi impianmu. Kami bantu pilihkan paket yang paling pas.</p>
+      </div>
+      {href ? (
+        <a className="tn-btn tn-btn-wa" href={href} target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
+          Hubungi kami via WhatsApp
+        </a>
+      ) : (
+        <Link className="tn-btn tn-btn-wa" to="/kontak">Hubungi kami</Link>
+      )}
+    </div>
   );
 }

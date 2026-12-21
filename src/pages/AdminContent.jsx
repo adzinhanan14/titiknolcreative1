@@ -48,6 +48,7 @@ const SETTING_GROUPS = [
     ['wa_number', 'Nomor WhatsApp', 'tel', '6281234567890', 'Format 62…, tanpa + atau 0 di depan. Dipakai semua tombol WhatsApp di situs.'],
     ['studio_email', 'Email studio', 'email', 'halo@studio.com'],
     ['admin_notify_email', 'Email notifikasi admin', 'email', 'admin@studio.com', 'Menerima pemberitahuan pesanan dan pembayaran baru.'],
+    ['admin_notify_wa', 'WhatsApp notifikasi admin', 'tel', '6281234567890', 'Menerima notifikasi WA otomatis (pesanan, pembayaran, pembatalan). Kosong = pakai Nomor WhatsApp studio.'],
   ]],
   ['Media sosial', [
     ['instagram_url', 'Instagram', 'url', 'https://instagram.com/…'],
