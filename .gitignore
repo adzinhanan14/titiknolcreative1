@@ -2,3 +2,9 @@ node_modules
 dist
 .env
 *.local.md
+
+# Catatan kerja lokal (berisi kode promo / ID project) - jangan di-commit
+.omc/
+.handoff/
+CLAUDE.md
+AGENTS.md
