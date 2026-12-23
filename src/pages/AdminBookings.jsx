@@ -2,19 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import StartTime from '../components/StartTime';
 import CrewPicker from '../components/CrewPicker';
+import ManualBooking from '../components/ManualBooking';
 import {
   Loader2, X, MessageCircle, Search, ChevronRight, CalendarDays, Clock, Package, MapPin, Mail, Phone,
-  StickyNote, AlertTriangle, CheckCircle2, CalendarClock, Ban, Receipt, Inbox,
+  StickyNote, AlertTriangle, CheckCircle2, CalendarClock, Ban, Receipt, Inbox, Plus, Banknote,
 } from 'lucide-react';
 import {
   fetchAdminBookings, fetchOpenSlots, updateBookingStatus, rescheduleBooking, adminCancelBooking, processRefund,
   markRefundManualDone, rupiah, fmtDate, hhmm, waLink, waPhone, todayJakarta, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL,
-  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel, needsCrew,
+  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel, needsCrew, recordManualPayment, friendlyError,
 } from '../lib/api';
 
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 const PAY_TYPE = { full: 'Bayar penuh', dp: 'DP 50%', settlement: 'Pelunasan' };
-const PAY_METHOD = { va: 'Virtual Account', qris: 'QRIS', ewallet: 'E-wallet', gopay: 'GoPay', shopeepay: 'ShopeePay', bank_transfer: 'Transfer bank', manual: 'Manual' };
+const PAY_METHOD = { va: 'Virtual Account', qris: 'QRIS', ewallet: 'E-wallet', gopay: 'GoPay', shopeepay: 'ShopeePay', bank_transfer: 'Transfer bank', cash: 'Tunai', transfer: 'Transfer bank' };
 
 const paidOf = (b) => (b.payments || []).filter((p) => p.status === 'paid').reduce((s, p) => s + Number(p.amount || 0), 0);
 const hasRefund = (b) => (b.payments || []).some((p) => ['requested', 'manual_needed'].includes(p.refund_status));
@@ -23,6 +24,21 @@ const isUnfinished = (b) => b.status === 'paid' && b.booking_date < todayJakarta
 const askedCancel = (b) => b.cancel_requested_at && ['confirmed', 'paid'].includes(b.status);
 const needsAction = (b) => Boolean(askedCancel(b) || hasRefund(b) || isOverdue(b) || isUnfinished(b));
 const daysUntil = (date) => Math.round((new Date(date + 'T00:00:00') - new Date(todayJakarta() + 'T00:00:00')) / 864e5);
+const isManual = (b) => !b.customer_id; // dicatat admin, tanpa akun pelanggan
+// Pesanan manual tidak mendapat notifikasi otomatis: admin mengirim rincian ini lewat WhatsApp.
+const summaryText = (b) => {
+  const paid = paidOf(b), left = Number(b.total_price || 0) - paid;
+  return [
+    `Halo ${b.customer_name}, berikut rincian pesananmu di Titiknol Creative:`,
+    `Kode: ${b.booking_code}`,
+    `Paket: ${b.package?.name || '-'}`,
+    `Jadwal: ${fmtDate(b.booking_date)}, ${sessionTime(b)} WIB`,
+    `Lokasi: ${b.location || '-'}`,
+    `Total: ${rupiah(b.total_price)}`,
+    `Sudah dibayar: ${rupiah(paid)}`,
+    left > 0 && `Sisa: ${rupiah(left)}`,
+  ].filter(Boolean).join('\n');
+};
 const whenLabel = (b) => {
   const d = daysUntil(b.booking_date);
   if (['cancelled', 'expired'].includes(b.status)) return { text: d >= 0 ? 'tidak jadi' : 'lewat', cls: 'past' };
@@ -53,6 +69,7 @@ export default function AdminBookings() {
   const [filter, setFilter] = useState(params.get('filter') === 'aksi' ? 'todo' : '');
   const [sort, setSort] = useState('upcoming');
   const [sel, setSel] = useState(null);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +79,15 @@ export default function AdminBookings() {
       setSel((cur) => (cur ? d.find((x) => x.id === cur.id) || null : null));
     } catch (e) { setError(e.message); } finally { setLoading(false); }
   }, [search]);
+  // Pesanan baru langsung dibuka supaya tim dan rinciannya bisa dilanjutkan.
+  const created = async (b) => {
+    setAdding(false); setSearch(''); setFilter('');
+    try {
+      const d = await fetchAdminBookings();
+      setRows(d);
+      setSel(d.find((x) => x.id === b.id) || null);
+    } catch (e) { setError(friendlyError(e)); }
+  };
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
   useEffect(() => {
     let timer;
@@ -109,11 +135,12 @@ export default function AdminBookings() {
 
   return (
     <div className="adm bko">
-      <div className="bko-head">
+      <div className="bko-head crew-head">
         <div>
           <h2>Pesanan</h2>
           <p className="sch-sub">Klik pesanan untuk melihat detail, pembayaran, dan aksi.</p>
         </div>
+        <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={16} /> Tambah pesanan</button>
       </div>
 
       {/* Ringkasan */}
@@ -206,7 +233,7 @@ export default function AdminBookings() {
                   <tr key={b.id} onClick={() => setSel(b)} className={needsAction(b) ? 'flag' : ''}>
                     <td>
                       <b className="bko-code">{b.booking_code}</b>
-                      <small>{b.package?.name || '-'} · {b.payment_scheme === 'dp' ? 'DP 50%' : 'Bayar penuh'}</small>
+                      <small>{b.package?.name || '-'} · {b.payment_scheme === 'dp' ? 'DP 50%' : 'Bayar penuh'}{isManual(b) ? ' · Manual' : ''}</small>
                     </td>
                     <td>{b.customer_name}<small>{b.customer_phone}</small></td>
                     <td>
@@ -255,6 +282,7 @@ export default function AdminBookings() {
           <p className="bko-count">Menampilkan {shown.length} dari {rows.length} pesanan</p>
         </>
       )}
+      {adding && <ManualBooking onClose={() => setAdding(false)} onCreated={created} />}
       {sel && <Detail b={sel} onClose={() => setSel(null)} reload={load} />}
     </div>
   );
@@ -270,6 +298,8 @@ function Detail({ b, onClose, reload }) {
   const [reason, setReason] = useState(b.cancel_reason || '');
   const [pct, setPct] = useState('auto');
   const [showCancel, setShowCancel] = useState(false);
+  const [payKind, setPayKind] = useState('dp');
+  const [payMethod, setPayMethod] = useState('cash');
   const live = ['pending', 'confirmed', 'paid'].includes(b.status);
   const payments = b.payments || [];
   const paid = paidOf(b);
@@ -287,7 +317,11 @@ function Detail({ b, onClose, reload }) {
   };
   const newDate = slots?.find((s) => s.id === slotId)?.slot_date;
   const fit = slots && fitStart(slots, newDate, time, b.package?.duration_minutes);
-  const wa = waLink(waPhone(b.customer_phone), `Halo ${b.customer_name}, terkait pesanan ${b.booking_code} di Titiknol Creative…`);
+  const manual = isManual(b);
+  const told = manual ? 'Kabari pelanggan lewat tombol "Kirim rincian".' : 'Pelanggan dikabari lewat email.';
+  const wa = waLink(waPhone(b.customer_phone), manual ? summaryText(b) : `Halo ${b.customer_name}, terkait pesanan ${b.booking_code} di Titiknol Creative…`);
+  const kind = b.status === 'confirmed' ? 'settlement' : payKind;
+  const due = kind === 'dp' ? Number(b.dp_amount) : remaining;
 
   return (
     <div className="adm-modal" role="dialog" aria-label={`Pesanan ${b.booking_code}`} onClick={onClose}>
@@ -295,7 +329,7 @@ function Detail({ b, onClose, reload }) {
         <button className="adm-x" onClick={onClose} aria-label="Tutup"><X size={18} /></button>
         <p className="sch-panel-kicker">Detail pesanan</p>
         <h2>{b.booking_code} <span className={`status-badge status-${b.status}`}>{STATUS_LABEL[b.status]}</span></h2>
-        <p className="sch-sub">Dipesan {dtf(b.created_at)}</p>
+        <p className="sch-sub">{manual ? 'Dicatat admin' : 'Dipesan'} {dtf(b.created_at)}</p>
 
         {needsAction(b) && (
           <div className="bko-alert"><AlertTriangle size={16} />
@@ -322,7 +356,7 @@ function Detail({ b, onClose, reload }) {
             {b.notes && <li><StickyNote size={13} />{b.notes}</li>}
           </ul>
           {b.customer_phone && (
-            <a className="btn-secondary small" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Chat WhatsApp</a>
+            <a className="btn-secondary small" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {manual ? 'Kirim rincian' : 'Chat WhatsApp'}</a>
           )}
         </div>
 
@@ -346,7 +380,7 @@ function Detail({ b, onClose, reload }) {
                 <small className="bko-refund">Refund {REFUND_LABEL[p.refund_status]} · {rupiah(p.refund_amount)}{p.refund_note ? ` (${p.refund_note})` : ''}</small>
               )}
               {['requested', 'manual_needed'].includes(p.refund_status) && p.status === 'paid' && (
-                <button className="btn-secondary small" disabled={busy} onClick={() => window.confirm(`Tandai refund ${rupiah(p.refund_amount)} sudah ditransfer manual?`) && run(() => markRefundManualDone(p.id), 'Refund ditandai selesai. Pelanggan dikabari lewat email.')}>Tandai sudah direfund manual</button>
+                <button className="btn-secondary small" disabled={busy} onClick={() => window.confirm(`Tandai refund ${rupiah(p.refund_amount)} sudah ditransfer manual?`) && run(() => markRefundManualDone(p.id), `Refund ditandai selesai. ${told}`)}>Tandai sudah direfund manual</button>
               )}
             </li>
           ))}
@@ -354,6 +388,20 @@ function Detail({ b, onClose, reload }) {
         </ul>
         {payments.some((p) => p.refund_status === 'requested' && p.status === 'paid') && (
           <button className="btn-primary" disabled={busy} onClick={() => run(() => processRefund(b.id), (r) => r.results?.every((x) => x.ok) ? 'Refund diproses via Midtrans.' : 'Sebagian metode tidak mendukung refund API → ditandai perlu transfer manual.')}>Proses refund via Midtrans</button>
+        )}
+
+        {['pending', 'confirmed'].includes(b.status) && (
+          <div className="adm-sub">
+            {b.status === 'pending' && (
+              <select className="adm-input" aria-label="Jenis pembayaran" value={payKind} onChange={(e) => setPayKind(e.target.value)}>
+                <option value="dp">DP 50%</option><option value="full">Lunas</option>
+              </select>
+            )}
+            <select className="adm-input" aria-label="Diterima lewat" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+              <option value="cash">Tunai</option><option value="transfer">Transfer bank</option>
+            </select>
+            <button className="btn-secondary" disabled={busy} onClick={() => window.confirm(`Catat ${PAY_TYPE[kind].toLowerCase().replace('dp', 'DP')} ${rupiah(due)} (${PAY_METHOD[payMethod].toLowerCase()}) sudah diterima untuk ${b.booking_code}?`) && run(() => recordManualPayment(b.id, kind, payMethod), `Pembayaran ${rupiah(due)} dicatat. ${told}`)}><Banknote size={16} /> Catat {kind === 'settlement' ? 'pelunasan' : 'pembayaran'} {rupiah(due)}</button>
+          </div>
         )}
 
         {msg && <p className="bk-note">{msg}</p>}
@@ -378,7 +426,7 @@ function Detail({ b, onClose, reload }) {
               {startOptions(slots, b.package?.duration_minutes).map((s) => <option key={s.id} value={s.id}>{fmtDate(s.slot_date, { weekday: 'short', day: 'numeric', month: 'short' })} · {hhmm(s.start_time)}–{hhmm(s.end_time)}</option>)}
             </select>
             {slotId && <StartTime slots={slots} date={newDate} minutes={b.package?.duration_minutes} value={time} onChange={setTime} disabled={busy} />}
-            <button className="btn-primary" disabled={!fit || busy} onClick={() => run(() => rescheduleBooking(b.id, fit.id, time), b.crew?.length ? 'Jadwal dipindah. Pelanggan dikabari lewat email. Cek lagi timnya: kru yang bentrok di jam baru otomatis dilepas.' : 'Jadwal dipindah. Pelanggan dikabari lewat email.')}>Pindahkan</button>
+            <button className="btn-primary" disabled={!fit || busy} onClick={() => run(() => rescheduleBooking(b.id, fit.id, time), `Jadwal dipindah. ${told}${b.crew?.length ? ' Cek lagi timnya: kru yang bentrok di jam baru otomatis dilepas.' : ''}`)}>Pindahkan</button>
           </div>
         )}
 
@@ -391,7 +439,7 @@ function Detail({ b, onClose, reload }) {
                 <option value="100">Refund 100%</option><option value="50">Refund 50%</option><option value="0">Tanpa refund</option>
               </select>
             </label>
-            <button className="btn-primary danger" disabled={busy} onClick={() => window.confirm('Batalkan pesanan ini? Jadwal akan dilepas.') && run(() => adminCancelBooking(b.id, reason, pct === 'auto' ? null : Number(pct)), (r) => `Dibatalkan. Refund ${r.refund_percent}% = ${rupiah(r.refund_total)}.${r.refund_total > 0 ? ' Lanjutkan dengan "Proses refund".' : ''}`)}>Konfirmasi pembatalan</button>
+            <button className="btn-primary danger" disabled={busy} onClick={() => window.confirm('Batalkan pesanan ini? Jadwal akan dilepas.') && run(() => adminCancelBooking(b.id, reason, pct === 'auto' ? null : Number(pct)), (r) => `Dibatalkan. Refund ${r.refund_percent}% = ${rupiah(r.refund_total)}.${r.refund_total > 0 ? ' Lanjutkan refund di bagian Pembayaran.' : ''}`)}>Konfirmasi pembatalan</button>
           </div>
         )}
       </div>

@@ -12,7 +12,7 @@ import {
 
 const PER_PAGE = 15;
 const TYPE_LABEL = { full: "Bayar penuh", dp: "DP 50%", settlement: "Pelunasan" };
-const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", manual: "Manual" };
+const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", cash: "Tunai", transfer: "Transfer bank" };
 const methodLabel = (m) => METHOD_LABEL[m] || (m ? m.toUpperCase() : "-");
 const dtf = (iso) => (iso ? new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "-");
 // Tanggal WIB (YYYY-MM-DD) dari timestamp.

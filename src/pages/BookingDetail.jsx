@@ -25,7 +25,7 @@ function useCountdown(deadline, active, onEnd) {
 const stepsOf = (b) => (b.payment_scheme === 'dp'
   ? [['pending', 'Dipesan'], ['confirmed', 'DP dibayar'], ['paid', 'Lunas'], ['completed', 'Selesai']]
   : [['pending', 'Dipesan'], ['paid', 'Lunas'], ['completed', 'Selesai']]);
-const METHOD = { va: 'Virtual account', qris: 'QRIS', ewallet: 'E-wallet', card: 'Kartu', other: 'Lainnya' };
+const METHOD = { va: 'Virtual account', qris: 'QRIS', ewallet: 'E-wallet', card: 'Kartu', cash: 'Tunai', transfer: 'Transfer bank', other: 'Lainnya' };
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
 export default function BookingDetail() {

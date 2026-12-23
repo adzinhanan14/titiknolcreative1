@@ -18,6 +18,7 @@ export default function Invoice() {
   const paidSum = paid.reduce((a, p) => a + Number(p.amount), 0);
   const total = Number(b.total_price);
   const label = { dp: 'DP 50%', full: 'Pembayaran lunas', settlement: 'Pelunasan' };
+  const method = { cash: 'Tunai', transfer: 'Transfer bank' };
   const state = b.status === 'cancelled' ? 'DIBATALKAN' : paidSum >= total ? 'LUNAS' : paidSum > 0 ? 'DP DIBAYAR' : 'BELUM DIBAYAR';
 
   return (
@@ -45,7 +46,7 @@ export default function Invoice() {
         <h3>Pembayaran</h3>
         <table className="inv-table">
           <tbody>
-            {paid.map((p) => <tr key={p.id}><td>{label[p.payment_type]} · {p.method ? p.method.toUpperCase() : 'Midtrans'} · {p.paid_at ? new Date(p.paid_at).toLocaleDateString('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }) : ''}<br /><small>Ref: {p.gateway_order_id}</small></td><td className="r">{rupiah(p.amount)}</td></tr>)}
+            {paid.map((p) => <tr key={p.id}><td>{label[p.payment_type]} · {method[p.method] || p.method?.toUpperCase() || 'Midtrans'} · {p.paid_at ? new Date(p.paid_at).toLocaleDateString('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }) : ''}<br /><small>Ref: {p.gateway_order_id}</small></td><td className="r">{rupiah(p.amount)}</td></tr>)}
             {refunded.map((p) => <tr key={p.id}><td>Refund · {label[p.payment_type]}</td><td className="r">-{rupiah(p.refund_amount)}</td></tr>)}
             {!paid.length && !refunded.length && <tr><td colSpan={2}>Belum ada pembayaran.</td></tr>}
           </tbody>

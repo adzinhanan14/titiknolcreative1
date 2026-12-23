@@ -68,7 +68,8 @@ export async function fetchPackages() {
   return data || [];
 }
 
-export async function fetchOpenSlots(days = 60) {
+// walkIn: admin boleh mencatat sesi yang segera atau sedang berjalan.
+export async function fetchOpenSlots(days = 60, { walkIn = false } = {}) {
   need();
   await supabase.rpc("release_expired_bookings");
   const from = todayJakarta();
@@ -83,7 +84,9 @@ export async function fetchOpenSlots(days = 60) {
     .order("start_time");
   if (error) throw error;
   const minStart = Date.now() + 60 * 60 * 1000; // sama dengan aturan server: minimal 1 jam dari sekarang
-  return (data || []).filter((s) => new Date(`${s.slot_date}T${s.start_time}+07:00`).getTime() > minStart);
+  return (data || []).filter((s) => (walkIn
+    ? new Date(`${s.slot_date}T${s.end_time}+07:00`).getTime() > Date.now()
+    : new Date(`${s.slot_date}T${s.start_time}+07:00`).getTime() > minStart));
 }
 
 export async function createBooking({ packageId, slotId, startTime, location, notes, scheme }) {
@@ -96,6 +99,25 @@ export async function createBooking({ packageId, slotId, startTime, location, no
     p_scheme: scheme,
     p_start_time: startTime,
   });
+  if (error) throw error;
+  return data;
+}
+
+// Admin: pesanan tanpa akun pelanggan. pay: 'none' | 'dp' | 'full'.
+export async function createManualBooking({ name, phone, packageId, slotId, startTime, location, notes, price, pay, method }) {
+  need();
+  const { data, error } = await supabase.rpc("create_manual_booking", {
+    p_name: name, p_phone: phone, p_package_id: packageId, p_slot_id: slotId, p_start_time: startTime, p_location: location,
+    p_notes: notes || null, p_price: price, p_pay: pay, p_method: pay === "none" ? null : method,
+  });
+  if (error) throw error;
+  return data;
+}
+
+// Admin: uang yang diterima langsung. kind: 'dp' | 'full' | 'settlement'; method: 'cash' | 'transfer'.
+export async function recordManualPayment(bookingId, kind, method) {
+  need();
+  const { data, error } = await supabase.rpc("record_manual_payment", { p_booking_id: bookingId, p_kind: kind, p_method: method });
   if (error) throw error;
   return data;
 }

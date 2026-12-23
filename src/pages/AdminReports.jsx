@@ -8,7 +8,7 @@ import { useSettings } from "../lib/useSettings";
 import { slotCapacity, fetchMonthlyReport, rupiah, fmtDate, hhmm, todayJakarta, STATUS_LABEL } from "../lib/api";
 
 const TYPE_LABEL = { full: "Bayar penuh", dp: "DP 50%", settlement: "Pelunasan" };
-const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", manual: "Manual" };
+const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", cash: "Tunai", transfer: "Transfer bank" };
 const methodLabel = (m) => METHOD_LABEL[m] || (m ? m.toUpperCase() : "-");
 const DEAD = ["cancelled", "expired"];
 const wibDay = (iso) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", day: "numeric" }).format(new Date(iso)));
