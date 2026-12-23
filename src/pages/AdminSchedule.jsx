@@ -16,10 +16,12 @@ import {
   Users,
   Package,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../lib/useSettings";
 import StartTime from "../components/StartTime";
+import CrewPicker from "../components/CrewPicker";
 import {
   fetchScheduleSlots,
   createScheduleSlots,
@@ -38,6 +40,7 @@ import {
   subscribeToTables,
   saveSettings,
   slotCapacity,
+  needsCrew,
 } from "../lib/api";
 
 // Tanggal lokal (WIB) sebagai YYYY-MM-DD; toISOString() memakai UTC dan menggeser tanggal.
@@ -114,7 +117,7 @@ export default function AdminSchedule() {
       }
     };
     void loadData();
-    const unsubscribe = subscribeToTables(['schedule_slots', 'bookings'], () => {
+    const unsubscribe = subscribeToTables(['schedule_slots', 'bookings', 'booking_crew'], () => {
       clearTimeout(timer);
       timer = setTimeout(() => { void loadData(); }, 150);
     }, { channelName: 'admin-schedule-operations' });
@@ -431,6 +434,7 @@ export default function AdminSchedule() {
                               <span className="slot-label">
                                 {teamLabel(slot, list.length, capacity)}
                               </span>
+                              {list.some(needsCrew) && <span className="slot-warn" title="Ada pesanan yang belum punya tim"><AlertTriangle size={11} aria-label="Ada pesanan yang belum punya tim" /></span>}
                             </li>
                           );
                         })}
@@ -518,6 +522,7 @@ export default function AdminSchedule() {
                             {booking.location && <><dt><MapPin size={12} /> Lokasi</dt><dd>{booking.location}</dd></>}
                             {booking.notes && <><dt>Catatan</dt><dd>{booking.notes}</dd></>}
                           </dl>
+                          <CrewPicker booking={booking} onSaved={reload} />
                           <div className="adm-actions">
                             {booking.customer_phone && (
                               <a className="btn-secondary small" href={waLink(booking.customer_phone, `Halo ${booking.customer_name}, terkait pesanan ${booking.booking_code} di titiknol creative.`)} target="_blank" rel="noreferrer">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, slotCapacity, startOptions, startRanges, teamsLeft } from '../src/lib/rules.js';
+import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, slotCapacity, startOptions, startRanges, teamsLeft, crewBusy, upcomingJobs, needsCrew, } from '../src/lib/rules.js';
 
 const day = (times, date = '2027-01-05') => times.map((h) => ({ id: `${date}-${h}`, slot_date: date, start_time: `${String(h).padStart(2, '0')}:00:00`, end_time: `${String(h + 2).padStart(2, '0')}:00:00` }));
 const starts = (list) => list.map((s) => s.start_time.slice(0, 5));
@@ -67,4 +67,18 @@ test('sisa tim mengikuti slot tersibuk yang disentuh sesi', () => {
   assert.equal(slotCapacity({ slot_capacity: '10' }), 10);
   assert.equal(slotCapacity({ slot_capacity: '99' }), 10);
   assert.equal(slotCapacity({}), 4);
+});
+
+test('pembagian tim: bentrok dihitung dari jam sesi', () => {
+  const b = (id, start_time, mins, status = 'paid', booking_date = '2099-01-05') => ({ id, booking_date, start_time, status, package: { duration_minutes: mins } });
+  const rina = { bookings: [b('1', '08:00:00', 60), b('2', '14:00:00', 120, 'cancelled')] };
+  assert.equal(crewBusy(rina, b('9', '08:30:00', 60))?.id, '1');
+  assert.equal(crewBusy(rina, b('9', '09:00:00', 60)), null, 'sesi bersambung boleh');
+  assert.equal(crewBusy(rina, b('9', '14:00:00', 60)), null, 'pesanan batal tidak dihitung');
+  assert.equal(crewBusy(rina, b('9', '08:00:00', 60, 'paid', '2099-01-06')), null, 'hari lain');
+  assert.equal(crewBusy(rina, b('1', '08:00:00', 60)), null, 'bukan dengan dirinya sendiri');
+  assert.deepEqual(upcomingJobs(rina).map((x) => x.id), ['1']);
+  assert.equal(needsCrew(b('1', '08:00:00', 60)), true);
+  assert.equal(needsCrew({ ...b('1', '08:00:00', 60), crew: [{ id: 'x' }] }), false);
+  assert.equal(needsCrew(b('1', '08:00:00', 60, 'pending')), false);
 });

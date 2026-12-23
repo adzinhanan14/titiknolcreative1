@@ -83,6 +83,24 @@ export const sessionTime = (b) => {
   return d ? `${hhmm(b.start_time)} – ${hhmm(fromMin(toMin(b.start_time) + d))}` : hhmm(b.start_time);
 };
 
+// Menit mulai dan selesai sesi pada harinya. Tanpa durasi dipakai 2 jam (server memakai akhir slot dan yang menentukan).
+const span = (b) => { const from = toMin(b.start_time); return [from, from + (Number(b.package?.duration_minutes) || 120)]; };
+const ACTIVE = ["pending", "confirmed", "paid", "completed"];
+/** Pesanan aktif lain milik kru ini yang jamnya bertabrakan dengan `booking`; null bila kru bebas. */
+export const crewBusy = (member, booking) => {
+  const [from, to] = span(booking);
+  return (member.bookings || []).find((o) => {
+    const [f, t] = span(o);
+    return o.id !== booking.id && ACTIVE.includes(o.status) && o.booking_date === booking.booking_date && f < to && t > from;
+  }) || null;
+};
+/** Tugas kru yang belum lewat, urut dari yang terdekat. */
+export const upcomingJobs = (member) =>
+  (member.bookings || []).filter((b) => ["pending", "confirmed", "paid"].includes(b.status) && !isPastSession(b))
+    .sort((a, b) => (a.booking_date + a.start_time).localeCompare(b.booking_date + b.start_time));
+/** Sesi yang sudah dibayar, belum lewat, dan belum punya tim. */
+export const needsCrew = (b) => ["confirmed", "paid"].includes(b.status) && !(b.crew || []).length && !isPastSession(b);
+
 // Sesi dianggap lewat setelah jam selesainya (WIB). Tanpa durasi dipakai 2 jam.
 export const isPastSession = (b) =>
   new Date(`${b.booking_date}T${b.start_time}+07:00`).getTime() + (Number(b.package?.duration_minutes) || 120) * 60000 < Date.now();

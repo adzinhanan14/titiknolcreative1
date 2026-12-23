@@ -35,6 +35,7 @@ const AdminServices = lazy(() => import('./pages/AdminServices'));
 const AdminPayments = lazy(() => import('./pages/AdminPayments'));
 const AdminCustomers = lazy(() => import('./pages/AdminCustomers'));
 const AdminContent = lazy(() => import('./pages/AdminContent'));
+const AdminTeam = lazy(() => import('./pages/AdminTeam'));
 const AdminReports = lazy(() => import('./pages/AdminReports'));
 
 function PageLoading() {
@@ -89,6 +90,7 @@ export default function App() {
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/pesanan" element={<AdminBookings />} />
               <Route path="/admin/jadwal" element={<AdminSchedule />} />
+              <Route path="/admin/tim" element={<AdminTeam />} />
               <Route path="/admin/layanan" element={<AdminServices />} />
               <Route path="/admin/pembayaran" element={<AdminPayments />} />
               <Route path="/admin/pelanggan" element={<AdminCustomers />} />

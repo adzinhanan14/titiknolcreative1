@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import StartTime from '../components/StartTime';
+import CrewPicker from '../components/CrewPicker';
 import {
   Loader2, X, MessageCircle, Search, ChevronRight, CalendarDays, Clock, Package, MapPin, Mail, Phone,
   StickyNote, AlertTriangle, CheckCircle2, CalendarClock, Ban, Receipt, Inbox,
@@ -8,7 +9,7 @@ import {
 import {
   fetchAdminBookings, fetchOpenSlots, updateBookingStatus, rescheduleBooking, adminCancelBooking, processRefund,
   markRefundManualDone, rupiah, fmtDate, hhmm, waLink, waPhone, todayJakarta, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL,
-  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel,
+  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel, needsCrew,
 } from '../lib/api';
 
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -34,6 +35,7 @@ const whenLabel = (b) => {
 const FILTERS = [
   ['', 'Semua'],
   ['todo', 'Perlu tindakan'],
+  ['nocrew', 'Belum ada tim'],
   ['pending', 'Menunggu bayar'],
   ['confirmed', 'DP'],
   ['paid', 'Lunas'],
@@ -64,7 +66,7 @@ export default function AdminBookings() {
   useEffect(() => {
     let timer;
     const unsubscribe = subscribeToTables(
-      ['bookings', 'payments', 'schedule_slots'],
+      ['bookings', 'payments', 'schedule_slots', 'booking_crew'],
       () => { clearTimeout(timer); timer = setTimeout(() => { void load(); }, 150); },
       { channelName: 'admin-bookings-operations' },
     );
@@ -72,10 +74,11 @@ export default function AdminBookings() {
   }, [load]);
 
   const counts = useMemo(() => {
-    const c = { '': rows.length, todo: 0 };
+    const c = { '': rows.length, todo: 0, nocrew: 0 };
     for (const b of rows) {
       c[b.status] = (c[b.status] || 0) + 1;
       if (needsAction(b)) c.todo += 1;
+      if (needsCrew(b)) c.nocrew += 1;
     }
     return c;
   }, [rows]);
@@ -91,7 +94,7 @@ export default function AdminBookings() {
   }, [rows]);
 
   const shown = useMemo(() => {
-    const list = rows.filter((b) => (filter === 'todo' ? needsAction(b) : !filter || b.status === filter));
+    const list = rows.filter((b) => (filter === 'todo' ? needsAction(b) : filter === 'nocrew' ? needsCrew(b) : !filter || b.status === filter));
     const key = (b) => b.booking_date + (b.start_time || '');
     if (sort === 'upcoming') {
       const today = todayJakarta();
@@ -209,6 +212,7 @@ export default function AdminBookings() {
                     <td>
                       {fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                       <small>{sessionTime(b)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small>
+                      {b.crew?.length ? <small>Tim: {b.crew.map((c) => c.name).join(', ')}</small> : needsCrew(b) && <small className="warn">Belum ada tim</small>}
                     </td>
                     <td className="bko-pay-cell">
                       <span className="bko-money">{rupiah(paid)} <em>/ {rupiah(total)}</em></span>
@@ -242,6 +246,7 @@ export default function AdminBookings() {
                       <span className={`bko-when ${when.cls}`}>{when.text}</span>
                       <b>{rupiah(b.total_price)}</b>
                     </div>
+                    {b.crew?.length ? <div className="bko-card-crew">Tim: {b.crew.map((c) => c.name).join(', ')}</div> : needsCrew(b) && <div className="bko-card-crew warn">Belum ada tim</div>}
                   </button>
                 </li>
               );
@@ -321,6 +326,9 @@ function Detail({ b, onClose, reload }) {
           )}
         </div>
 
+        <h3>Tim yang bertugas</h3>
+        <div className="bko-box"><CrewPicker key={b.id} booking={b} onSaved={reload} /></div>
+
         <h3>Pembayaran</h3>
         <ul className="bko-payments">
           {payments.map((p) => (
@@ -370,7 +378,7 @@ function Detail({ b, onClose, reload }) {
               {startOptions(slots, b.package?.duration_minutes).map((s) => <option key={s.id} value={s.id}>{fmtDate(s.slot_date, { weekday: 'short', day: 'numeric', month: 'short' })} · {hhmm(s.start_time)}–{hhmm(s.end_time)}</option>)}
             </select>
             {slotId && <StartTime slots={slots} date={newDate} minutes={b.package?.duration_minutes} value={time} onChange={setTime} disabled={busy} />}
-            <button className="btn-primary" disabled={!fit || busy} onClick={() => run(() => rescheduleBooking(b.id, fit.id, time), 'Jadwal dipindah. Pelanggan dikabari lewat email.')}>Pindahkan</button>
+            <button className="btn-primary" disabled={!fit || busy} onClick={() => run(() => rescheduleBooking(b.id, fit.id, time), b.crew?.length ? 'Jadwal dipindah. Pelanggan dikabari lewat email. Cek lagi timnya: kru yang bentrok di jam baru otomatis dilepas.' : 'Jadwal dipindah. Pelanggan dikabari lewat email.')}>Pindahkan</button>
           </div>
         )}
 

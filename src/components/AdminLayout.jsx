@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import '../app.css';
 
 const LINKS = [
-  ['/admin', 'Ringkasan', true], ['/admin/pesanan', 'Pesanan'], ['/admin/jadwal', 'Jadwal'],
+  ['/admin', 'Ringkasan', true], ['/admin/pesanan', 'Pesanan'], ['/admin/jadwal', 'Jadwal'], ['/admin/tim', 'Tim'],
   ['/admin/layanan', 'Layanan & Paket'], ['/admin/pembayaran', 'Pembayaran'],
   ['/admin/pelanggan', 'Pelanggan'], ['/admin/konten', 'Konten'], ['/admin/laporan', 'Laporan'],
 ];

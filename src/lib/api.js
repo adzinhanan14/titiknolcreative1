@@ -282,7 +282,8 @@ export async function fetchAdminBookings(filters = {}) {
       *,
       customer:profiles(full_name, email, phone),
       package:service_packages(name, price, duration_minutes),
-      payments(*)
+      payments(*),
+      crew:crew_members(id, name, role, phone, is_active)
     `)
     .order("created_at", { ascending: false });
 
@@ -298,6 +299,38 @@ export async function fetchAdminBookings(filters = {}) {
   const { data, error } = await query;
   if (error) throw error;
   return data || [];
+}
+
+export async function fetchCrew() {
+  need();
+  const { data, error } = await supabase
+    .from("crew_members")
+    .select("*, bookings(id, booking_code, booking_date, start_time, status, location, customer_name, package:service_packages(duration_minutes))")
+    .order("is_active", { ascending: false })
+    .order("name");
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveCrew({ id, name, role, phone, is_active }) {
+  need();
+  const row = { name: name.trim(), role: role.trim(), phone: phone.trim() || null, is_active };
+  const { error } = await (id ? supabase.from("crew_members").update(row).eq("id", id) : supabase.from("crew_members").insert(row));
+  if (error) throw error;
+}
+
+export async function deleteCrew(id) {
+  need();
+  const { error } = await supabase.from("crew_members").delete().eq("id", id);
+  if (error?.code === "23503") throw new Error("Kru ini punya riwayat tugas, jadi tidak bisa dihapus. Nonaktifkan saja.");
+  if (error) throw error;
+}
+
+// Server menolak bila ada kru yang jam tugasnya bertabrakan.
+export async function setBookingCrew(bookingId, crewIds) {
+  need();
+  const { error } = await supabase.rpc("set_booking_crew", { p_booking_id: bookingId, p_crew_ids: crewIds });
+  if (error) throw error;
 }
 
 export async function updateBookingStatus(bookingId, status) {
