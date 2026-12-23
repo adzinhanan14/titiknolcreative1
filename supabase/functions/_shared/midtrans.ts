@@ -21,6 +21,7 @@ export async function getStatus(orderId: string) {
 
 // Refund langsung hanya didukung untuk metode tertentu (kartu, GoPay, ShopeePay). VA/transfer → manual.
 export async function refund(orderId: string, amount: number, refundKey: string, reason: string) {
+  if (!serverKey) throw new Error('MIDTRANS_SERVER_KEY belum diatur. Gunakan pencatatan refund manual setelah dana ditransfer.');
   const r = await fetch(`${API_URL}/${encodeURIComponent(orderId)}/refund`, {
     method: 'POST', headers: headers(), body: JSON.stringify({ refund_key: refundKey, amount, reason }),
   });
@@ -33,7 +34,7 @@ async function sha512(s: string) {
 }
 // signature_key = SHA512(order_id + status_code + gross_amount + ServerKey)
 export async function verifySignature(n: Record<string, string>) {
-  if (!n?.order_id || !n?.status_code || !n?.gross_amount || !n?.signature_key) return false;
+  if (!serverKey || !n?.order_id || !n?.status_code || !n?.gross_amount || !n?.signature_key) return false;
   return (await sha512(n.order_id + n.status_code + n.gross_amount + serverKey)) === n.signature_key;
 }
 

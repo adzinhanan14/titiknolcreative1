@@ -16,24 +16,29 @@ Deno.serve(async (req) => {
 
     const { booking_id } = await req.json();
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: pays } = await admin.from('payments').select('*').eq('booking_id', booking_id).eq('status', 'paid').eq('refund_status', 'requested');
+    const { data: pays, error: paymentError } = await admin.from('payments').select('*').eq('booking_id', booking_id).eq('status', 'paid').eq('refund_status', 'requested');
+    if (paymentError) throw paymentError;
     if (!pays?.length) return json({ error: 'Tidak ada refund yang menunggu' }, 404);
 
     const results: any[] = [];
     for (const p of pays) {
       const amt = Math.round(Number(p.refund_amount));
-      const r = await refund(p.gateway_order_id, amt, `rf-${p.id}`.slice(0, 50), 'Pembatalan pesanan');
+      if (!p.gateway_order_id || !Number.isSafeInteger(amt) || amt <= 0) {
+        throw new Error('Referensi transaksi atau jumlah refund tidak valid.');
+      }
+      const r = p.method === 'va'
+        ? { status_message: 'Virtual account perlu refund manual.' }
+        : await refund(p.gateway_order_id, amt, `rf-${p.id}`.slice(0, 50), 'Pembatalan pesanan');
       if (String(r.status_code) === '200') {
-        await admin.from('payments').update({ status: 'refunded', refund_status: 'processed', refunded_at: new Date().toISOString(), refund_note: null }).eq('id', p.id);
-        await admin.from('notifications').insert({ booking_id: p.booking_id, type: 'refund_processed', recipient: 'customer', dedupe_key: p.id }).select();
+        const { error } = await userClient.rpc('mark_refund_manual_done', { p_payment_id: p.id });
+        if (error) throw error;
         results.push({ payment_id: p.id, ok: true });
       } else {
-        await admin.from('payments').update({ refund_status: 'manual_needed', refund_note: String(r.status_message ?? 'Metode tidak mendukung refund via API').slice(0, 300) }).eq('id', p.id);
+        const { error } = await admin.from('payments').update({ refund_status: 'manual_needed', refund_note: String(r.status_message ?? 'Metode tidak mendukung refund via API').slice(0, 300) }).eq('id', p.id).eq('refund_status', 'requested');
+        if (error) throw error;
         results.push({ payment_id: p.id, ok: false, manual: true, message: r.status_message });
       }
     }
-    const { data: left } = await admin.from('payments').select('id').eq('booking_id', booking_id).eq('status', 'paid');
-    if (!left?.length) await admin.from('bookings').update({ payment_status: 'refunded' }).eq('id', booking_id);
     await processQueue(admin).catch(() => {});
     return json({ results });
   } catch (e) {
