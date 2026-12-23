@@ -18,6 +18,7 @@ import Services from './pages/Services';
 import Contact from './pages/Contact';
 import AdminLayout from './components/AdminLayout';
 import AppShell from './components/AppShell';
+import Seo from './components/Seo';
 import './styles.css';
 import './app.css';
 import './theme.css';
@@ -55,6 +56,7 @@ function PrivateLayout({ allowedRoles }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <Seo />
       <AuthProvider>
         <Suspense fallback={<PageLoading />}>
         <Routes>

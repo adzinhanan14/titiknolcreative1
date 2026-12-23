@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import ScrollVelocity from '../components/reactbits/ScrollVelocity';
 import Magnet from '../components/reactbits/Magnet';
 import Stars from '../components/Stars';
+import BusinessData from '../components/BusinessData';
 import TnShell from '../components/tn/TnShell';
 import { Chars, Words } from '../components/tn/Chars';
 import { useTn } from '../components/tn/context';
@@ -67,6 +68,7 @@ export default function Home() {
   const [photos, setPhotos] = useState([]); // baris site_images yang terbit
   return (
     <TnShell footerImage={landingPhoto(photos, 'hero', 5)}>
+      <BusinessData />
       <HomeContent photos={photos} onPhotos={setPhotos} />
     </TnShell>
   );
