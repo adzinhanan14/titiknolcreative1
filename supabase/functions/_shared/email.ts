@@ -1,5 +1,8 @@
-// Antrean notifikasi email: baca tabel `notifications` (pending) → render → kirim via Brevo atau Resend.
-// Env: EMAIL_PROVIDER=brevo|resend, BREVO_API_KEY / RESEND_API_KEY, EMAIL_FROM, EMAIL_FROM_NAME, SITE_URL, ADMIN_EMAIL (opsional)
+// Antrean notifikasi email: baca tabel `notifications` (pending) → render → kirim via Gmail SMTP, Brevo atau Resend.
+// Env: SMTP_USER + SMTP_PASS (Gmail App Password; port 465 karena 25/587 diblokir Edge Functions)
+//      atau EMAIL_PROVIDER=brevo|resend + BREVO_API_KEY / RESEND_API_KEY.
+//      EMAIL_FROM (default SMTP_USER), EMAIL_FROM_NAME, SITE_URL, ADMIN_EMAIL (opsional)
+import nodemailer from 'npm:nodemailer@6';
 // deno-lint-ignore-file no-explicit-any
 
 const SITE = () => (Deno.env.get('SITE_URL') ?? 'http://localhost:5173').replace(/\/$/, '');
@@ -82,12 +85,22 @@ const T: Record<string, (c: Ctx) => { subject: string; html: string } | null> = 
   }),
 };
 
+let smtp: any = null;
 async function send(to: string, subject: string, html: string) {
-  const provider = Deno.env.get('EMAIL_PROVIDER') ?? 'brevo';
-  const fromEmail = Deno.env.get('EMAIL_FROM') ?? '';
+  const smtpUser = Deno.env.get('SMTP_USER') ?? '';
+  const smtpPass = (Deno.env.get('SMTP_PASS') ?? '').replace(/\s+/g, '');
+  const provider = Deno.env.get('EMAIL_PROVIDER') ?? (smtpUser && smtpPass ? 'smtp' : 'brevo');
+  const fromEmail = Deno.env.get('EMAIL_FROM') || smtpUser;
   const fromName = Deno.env.get('EMAIL_FROM_NAME') ?? 'Titiknol Creative';
-  if (!fromEmail) throw new Error('EMAIL_FROM belum diatur');
-  if (provider === 'resend') {
+  if (!fromEmail) throw new Error('Pengirim email belum diatur (SMTP_USER/SMTP_PASS atau EMAIL_FROM)');
+  if (provider === 'smtp') {
+    if (!smtpUser || !smtpPass) throw new Error('SMTP_USER / SMTP_PASS belum diatur');
+    smtp ??= nodemailer.createTransport({
+      host: Deno.env.get('SMTP_HOST') ?? 'smtp.gmail.com', port: Number(Deno.env.get('SMTP_PORT') ?? 465), secure: true,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+    await smtp.sendMail({ from: `"${fromName}" <${fromEmail}>`, to, subject, html });
+  } else if (provider === 'resend') {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html }),
