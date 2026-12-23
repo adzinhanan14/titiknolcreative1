@@ -12,7 +12,7 @@ import { fetchPortfolio } from '../lib/api';
 const FALLBACK = [
   ['Akad Nikah', 'Wedding', '/landing/work-01.jpg'], ['Keluarga', 'Family', '/landing/still-02.jpg'],
   ['Pasangan Busana Jawa', 'Prewedding', '/landing/work-04.jpg'], ['Prewedding Prambanan', 'Prewedding', '/landing/still-04.jpg'],
-  ['Prewedding Studio', 'Prewedding', '/landing/work-03.jpg'], ['Prewedding Malam', 'Prewedding', '/landing/still-03.jpg'],
+  ['Prewedding Studio', 'Prewedding', '/landing/work-03.jpg'], ['Prewedding di Danau', 'Prewedding', '/landing/still-07.jpg'],
   ['Wisuda', 'Wisuda', '/landing/still-06.jpg'], ['Foto Rombongan', 'Studio', '/landing/still-05.jpg'],
   ['Wisuda Keluarga', 'Wisuda', '/landing/still-08.jpg'],
 ].map(([title, category, image_url], i) => ({ id: `contoh-${i}`, title, category, image_url, sample: true }));

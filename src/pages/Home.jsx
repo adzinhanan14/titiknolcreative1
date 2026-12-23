@@ -31,7 +31,7 @@ gsap.registerPlugin(ScrollTrigger);
    ------------------------------------------------------------------ */
 const FALLBACK_POOL = [
   '/landing/work-01.jpg', '/landing/still-02.jpg', '/landing/work-04.jpg', '/landing/still-04.jpg',
-  '/landing/work-03.jpg', '/landing/still-03.jpg', '/landing/still-07.jpg', '/landing/work-02.jpg',
+  '/landing/work-03.jpg', '/landing/pkg-04.jpg', '/landing/still-07.jpg', '/landing/work-02.jpg',
   '/landing/still-06.jpg', '/landing/still-05.jpg', '/landing/still-08.jpg', '/landing/still-01.jpg',
 ];
 const FALLBACK_SERVICES = [
@@ -218,14 +218,15 @@ function HomeContent({ photos, onPhotos }) {
         gsap.fromTo(q('.tn-panel-desc, .tn-panel .tn-cta, .tn-panel-kicker', p), { opacity: 0, y: 20 }, { opacity: 1, y: 0, stagger: 0.08, ease: 'none', scrollTrigger: { trigger: p, start: 'top 45%', end: 'top 10%', scrub: true } });
       });
 
-      /* 7. Satu kata → foto melintas dari bawah → judul penuh */
+      /* 7. Satu kata → foto selebar layar naik dari bawah, bergeser dari langit ke orangnya → judul penuh */
       gsap.timeline({ scrollTrigger: pinStage('.tn-ends', '.tn-ends-pin') })
         .fromTo('.tn-ends-word .tn-c', { opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)', stagger: 0.05, duration: 0.4, ease: 'none' }, 0)
-        .fromTo('.tn-ends-media', { yPercent: 115 }, { yPercent: -10, duration: 1.2, ease: 'none' }, 0.3)
+        .fromTo('.tn-ends-media', { yPercent: 115 }, { yPercent: 0, duration: 1.2, ease: 'none' }, 0.3)
+        .fromTo('.tn-ends-media img', { objectPosition: '50% 12%' }, { objectPosition: '50% 100%', duration: 1.3, ease: 'power1.inOut' }, 1.3)
         .to('.tn-ends-word .tn-c', { opacity: 0, filter: 'blur(14px)', stagger: 0.04, duration: 0.4, ease: 'none' }, 0.7)
-        .to('.tn-ends-media', { yPercent: -78, duration: 1, ease: 'power1.inOut' }, 1.5)
-        .fromTo('.tn-ends-title .tn-c', { opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)', stagger: 0.04, duration: 0.6, ease: 'none' }, 1.8)
-        .fromTo('.tn-ends-sub', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4 }, 2.2)
+        .to('.tn-ends-media', { yPercent: -100, duration: 1, ease: 'power1.inOut' }, 2.7)
+        .fromTo('.tn-ends-title .tn-c', { opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)', stagger: 0.04, duration: 0.6, ease: 'none' }, 3.25)
+        .fromTo('.tn-ends-sub', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4 }, 3.65)
         .to({}, { duration: 0.4 });
 
       /* 8. Karya sebelumnya & Paket: foto full-bleed mengecil ke ukuran, judul huruf demi huruf */

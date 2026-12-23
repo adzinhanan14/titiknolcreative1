@@ -148,12 +148,12 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-panel-media img { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
 
 /* ---------- 7. Momen yang Tetap Hidup ---------- */
-.tn-ends { position: relative; height: 340vh; }
+.tn-ends { position: relative; height: 420vh; }
 .tn-ends-pin { position: relative; height: 100vh; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #221d19 0%, var(--tn-bg) 60%); }
 .tn-ends-word { position: absolute; top: 18vh; left: 0; right: 0; text-align: center; font-size: clamp(4rem, 12vw, 12rem); z-index: 1; }
-.tn-ends-media { position: absolute; top: 0; left: calc(50% - min(22vw, 320px)); width: min(44vw, 640px); height: 100vh; z-index: 2; overflow: hidden; border-radius: 4px; }
-.tn-ends-media img { width: 100%; height: 100%; object-fit: cover; }
-.tn-ends-copy { position: absolute; left: 0; right: 0; bottom: 14vh; z-index: 3; text-align: center; padding: 0 var(--tn-gutter); display: grid; gap: 16px; justify-items: center; }
+.tn-ends-media { position: absolute; inset: 0; height: 100vh; z-index: 2; overflow: hidden; }
+.tn-ends-media img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 75%; }
+.tn-ends-copy { position: absolute; inset: 0; align-content: center; z-index: 3; text-align: center; padding: 0 var(--tn-gutter); display: grid; gap: 16px; justify-items: center; }
 .tn-ends-title { font-size: clamp(3rem, 6.2vw, 6.6rem); }
 .tn-ends-sub { font-size: 14px; color: var(--tn-soft); max-width: 46ch; }
 
@@ -336,7 +336,6 @@ html.tn-smooth { scroll-behavior: auto; }
   .tn-panel-inner { grid-template-columns: 1fr; grid-template-rows: 48% 52%; }
   .tn-panel-media { grid-row: 1; }
   .tn-panel-text { grid-row: 2; justify-content: center; padding: 5vh var(--tn-gutter); }
-  .tn-ends-media { left: 12vw; width: 76vw; }
   .tn-footer-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
@@ -364,7 +363,7 @@ html.tn-motion-off .tn-ch-card { position: relative; aspect-ratio: 4 / 5; }
 html.tn-motion-off .tn-ch-text { position: static; width: auto; }
 html.tn-motion-off .tn-ends-pin { height: auto; padding: 16vh var(--tn-gutter); display: grid; gap: 6vh; justify-items: center; }
 html.tn-motion-off .tn-ends-word, html.tn-motion-off .tn-ends-copy { position: static; }
-html.tn-motion-off .tn-ends-media { position: relative; left: auto; height: 70vh; }
+html.tn-motion-off .tn-ends-media { position: relative; inset: auto; justify-self: stretch; margin: 0 calc(var(--tn-gutter) * -1); height: 90vh; }
 
 /* ---------- Lorong galeri 3D (latar kertas, referensi galeri perspektif) ---------- */
 .tn-tunnel { position: relative; min-height: 100vh; display: grid; place-items: center; overflow: hidden; background: var(--c-paper); color: var(--c-ink); isolation: isolate; }

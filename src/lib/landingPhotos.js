@@ -8,9 +8,9 @@ export const LANDING_SLOTS = [
   ]),
   ...slots('collage', 'Kolase foto', [
     ['Kolase 1', 'work-01'], ['Kolase 2', 'still-02'], ['Kolase 3', 'work-04'], ['Kolase 4', 'still-04'],
-    ['Kolase 5', 'work-03'], ['Kolase 6', 'still-03'], ['Kolase 7', 'still-07'], ['Kolase 8', 'work-05'],
+    ['Kolase 5', 'work-03'], ['Kolase 6', 'pkg-04'], ['Kolase 7', 'still-07'], ['Kolase 8', 'still-08'],
   ]),
-  ...slots('chapter', 'Proses kami', [['Konsep', 'still-03'], ['Cahaya', 'work-03'], ['Kenangan', 'still-09']]),
+  ...slots('chapter', 'Proses kami', [['Konsep', 'still-04'], ['Cahaya', 'work-03'], ['Kenangan', 'still-09']]),
   ...slots('statement', 'Kalimat besar', [['Foto samping kalimat', 'work-02']]),
   ...slots('works', 'Karya sebelumnya', [['Latar “Karya sebelumnya”', 'svc-06']]),
 ];
@@ -29,9 +29,9 @@ const BY_KIND = [
   [/candi|prambanan/i, ['svc-03', 'still-04']],
   [/lamaran|engagement|tunangan/i, ['pkg-04', 'work-04', 'work-03']],
   [/ulang tahun|birthday/i, ['../editorial-keluarga']],
-  [/pre-?wedding|pasangan|couple/i, ['still-07', 'pkg-02', 'work-03', 'still-01']],
+  [/pre-?wedding|pasangan|couple/i, ['still-07', 'work-03', 'still-01']],
   [/wedding|nikah|akad|resepsi/i, ['svc-06', 'work-01', 'work-04']],
-  [/wisuda|graduat/i, ['svc-05', 'pkg-01', 'work-05']],
+  [/wisuda|graduat/i, ['svc-05', 'pkg-01', 'still-08']],
   [/keluarga|family/i, ['svc-04', 'svc-05', 'pkg-03']],
   [/produk|product/i, ['svc-02']],
   [/acara|event|dokumentasi/i, ['svc-01']],
