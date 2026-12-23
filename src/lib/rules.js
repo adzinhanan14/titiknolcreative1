@@ -101,6 +101,16 @@ export const upcomingJobs = (member) =>
 /** Sesi yang sudah dibayar, belum lewat, dan belum punya tim. */
 export const needsCrew = (b) => ["confirmed", "paid"].includes(b.status) && !(b.crew || []).length && !isPastSession(b);
 
+/** Sesi sudah lewat dan lunas, tetapi link hasil fotonya belum diisi. */
+export const needsPhotos = (b) => ["paid", "completed"].includes(b.status) && !b.photo_url && isPastSession(b);
+/** Link https yang rapi, atau "" bila tidak valid (aturan yang sama dijaga database). */
+export const photoLink = (raw) => {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return u.protocol === "https:" && u.hostname.includes(".") ? u.href : "";
+  } catch { return ""; }
+};
+
 // Sesi dianggap lewat setelah jam selesainya (WIB). Tanpa durasi dipakai 2 jam.
 export const isPastSession = (b) =>
   new Date(`${b.booking_date}T${b.start_time}+07:00`).getTime() + (Number(b.package?.duration_minutes) || 120) * 60000 < Date.now();

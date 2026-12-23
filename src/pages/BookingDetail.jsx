@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle, Images } from 'lucide-react';
 import { fetchBooking, cancelBooking, requestCancellation, rupiah, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED, durationLabel, friendlyError, isPastSession, sessionTime } from '../lib/api';
 import { startPayment, syncPayment } from '../lib/payment';
 import { useSettings } from '../lib/useSettings';
@@ -150,6 +150,13 @@ export default function BookingDetail() {
 
       {syncing && <p className="bk-note"><Loader2 size={14} className="spinner" /> Mengonfirmasi pembayaran…</p>}
       {info && <p className="bk-note">{info}</p>}
+
+      {b.photo_url && ['paid', 'completed'].includes(b.status) && (
+        <section className="bk-pay-card">
+          <p><b>Hasil fotomu sudah siap.</b> Unduh dan simpan filenya di perangkatmu.</p>
+          <a className="btn-primary bk-photo" href={b.photo_url} target="_blank" rel="noreferrer"><Images size={16} /> Lihat hasil foto</a>
+        </section>
+      )}
 
       {pending && (
         <section className="bk-pay-card">

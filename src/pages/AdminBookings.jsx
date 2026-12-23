@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import StartTime from '../components/StartTime';
 import CrewPicker from '../components/CrewPicker';
+import PhotoLink from '../components/PhotoLink';
 import ManualBooking from '../components/ManualBooking';
 import {
   Loader2, X, MessageCircle, Search, ChevronRight, CalendarDays, Clock, Package, MapPin, Mail, Phone,
@@ -10,7 +11,7 @@ import {
 import {
   fetchAdminBookings, fetchOpenSlots, updateBookingStatus, rescheduleBooking, adminCancelBooking, processRefund,
   markRefundManualDone, rupiah, fmtDate, hhmm, waLink, waPhone, todayJakarta, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL,
-  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel, needsCrew, recordManualPayment, friendlyError,
+  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel, needsCrew, needsPhotos, recordManualPayment, friendlyError,
 } from '../lib/api';
 
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -52,6 +53,7 @@ const FILTERS = [
   ['', 'Semua'],
   ['todo', 'Perlu tindakan'],
   ['nocrew', 'Belum ada tim'],
+  ['nophoto', 'Foto belum dikirim'],
   ['pending', 'Menunggu bayar'],
   ['confirmed', 'DP'],
   ['paid', 'Lunas'],
@@ -100,11 +102,12 @@ export default function AdminBookings() {
   }, [load]);
 
   const counts = useMemo(() => {
-    const c = { '': rows.length, todo: 0, nocrew: 0 };
+    const c = { '': rows.length, todo: 0, nocrew: 0, nophoto: 0 };
     for (const b of rows) {
       c[b.status] = (c[b.status] || 0) + 1;
       if (needsAction(b)) c.todo += 1;
       if (needsCrew(b)) c.nocrew += 1;
+      if (needsPhotos(b)) c.nophoto += 1;
     }
     return c;
   }, [rows]);
@@ -120,7 +123,7 @@ export default function AdminBookings() {
   }, [rows]);
 
   const shown = useMemo(() => {
-    const list = rows.filter((b) => (filter === 'todo' ? needsAction(b) : filter === 'nocrew' ? needsCrew(b) : !filter || b.status === filter));
+    const list = rows.filter((b) => (filter === 'todo' ? needsAction(b) : filter === 'nocrew' ? needsCrew(b) : filter === 'nophoto' ? needsPhotos(b) : !filter || b.status === filter));
     const key = (b) => b.booking_date + (b.start_time || '');
     if (sort === 'upcoming') {
       const today = todayJakarta();
@@ -248,6 +251,7 @@ export default function AdminBookings() {
                     <td>
                       <span className={`status-badge status-${b.status}`}>{STATUS_LABEL[b.status] || b.status}</span>
                       {needsAction(b) && <small className="warn"><AlertTriangle size={11} /> Perlu tindakan</small>}
+                      {needsPhotos(b) && <small className="warn">Foto belum dikirim</small>}
                     </td>
                     <td className="bko-go"><ChevronRight size={16} /></td>
                   </tr>
@@ -274,6 +278,7 @@ export default function AdminBookings() {
                       <b>{rupiah(b.total_price)}</b>
                     </div>
                     {b.crew?.length ? <div className="bko-card-crew">Tim: {b.crew.map((c) => c.name).join(', ')}</div> : needsCrew(b) && <div className="bko-card-crew warn">Belum ada tim</div>}
+                    {needsPhotos(b) && <div className="bko-card-crew warn">Foto belum dikirim</div>}
                   </button>
                 </li>
               );
@@ -362,6 +367,13 @@ function Detail({ b, onClose, reload }) {
 
         <h3>Tim yang bertugas</h3>
         <div className="bko-box"><CrewPicker key={b.id} booking={b} onSaved={reload} /></div>
+
+        {['paid', 'completed'].includes(b.status) && (
+          <>
+            <h3>Hasil foto</h3>
+            <div className="bko-box"><PhotoLink key={b.id} booking={b} onSaved={reload} /></div>
+          </>
+        )}
 
         <h3>Pembayaran</h3>
         <ul className="bko-payments">

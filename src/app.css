@@ -502,3 +502,5 @@
 @media (max-width:900px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-kpis>div:last-child{grid-column:1/-1}}
 @media (max-width:720px){.dash-cols{grid-template-columns:1fr}.dash-day{grid-template-columns:48px 1fr;gap:8px}}
 .dash .rep-bar.today i{background:var(--c-ok)}.dash .rep-xlabels .now{color:var(--c-bone);font-weight:700}.dash-date .dash-mon{margin-top:0;text-transform:uppercase;letter-spacing:.04em}
+.photo-form{width:100%}.photo-form .bk-field{display:grid;gap:6px;font-size:13px}.photo-form .adm-input{width:100%;box-sizing:border-box}
+.bk-photo{display:inline-flex;align-items:center;gap:8px;width:auto;text-decoration:none}

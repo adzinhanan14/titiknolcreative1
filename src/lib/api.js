@@ -355,6 +355,15 @@ export async function setBookingCrew(bookingId, crewIds) {
   if (error) throw error;
 }
 
+// Admin: link folder hasil foto (null = hapus). Hanya untuk pesanan yang sudah lunas atau selesai.
+export async function savePhotoLink(bookingId, url) {
+  need();
+  const { data, error } = await supabase.from("bookings").update({ photo_url: url })
+    .eq("id", bookingId).in("status", ["paid", "completed"]).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Link foto hanya bisa diisi untuk pesanan yang sudah lunas. Muat ulang halaman.");
+}
+
 export async function updateBookingStatus(bookingId, status) {
   need();
   const { data, error } = await supabase

@@ -22,7 +22,7 @@ export default function CustomerDashboard() {
     if (!isSupabaseConfigured || !user) return;
     const { data, error: e } = await supabase
       .from('bookings')
-      .select('id,booking_code,status,payment_status,payment_scheme,booking_date,start_time,total_price,dp_amount,payment_deadline,created_at,package:service_packages(name,image_url,duration_minutes),payments(id,amount,payment_type,status,method,paid_at,created_at)')
+      .select('id,booking_code,status,payment_status,payment_scheme,booking_date,start_time,total_price,dp_amount,payment_deadline,photo_url,created_at,package:service_packages(name,image_url,duration_minutes),payments(id,amount,payment_type,status,method,paid_at,created_at)')
       .eq('customer_id', user.id)
       .order('created_at', { ascending: false });
     if (e) setError(friendlyError(e)); else setBookings(data || []);
@@ -91,7 +91,7 @@ export default function CustomerDashboard() {
               <li key={b.id}>
                 <Link to={`/booking/${b.id}`} className="ui-row">
                   <span className="ui-row-code">{b.booking_code}</span>
-                  <span className="ui-row-main"><b>{b.package?.name || 'Sesi foto'}</b><small>{fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · {hhmm(b.start_time)}</small></span>
+                  <span className="ui-row-main"><b>{b.package?.name || 'Sesi foto'}</b><small>{fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · {hhmm(b.start_time)}{b.photo_url && ['paid', 'completed'].includes(b.status) ? ' · Foto siap' : ''}</small></span>
                   <span className="ui-row-amount">{rupiah(b.total_price)}<small>{b.payment_scheme === 'dp' ? `DP ${rupiah(b.dp_amount)}` : 'Bayar lunas'}</small></span>
                   <span className={`ui-badge is-${b.status}`}>{STATUS_LABEL[b.status] || b.status}</span>
                   <ArrowUpRight size={16} className="ui-row-go" aria-hidden="true" />
