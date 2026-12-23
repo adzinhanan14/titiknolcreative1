@@ -184,6 +184,7 @@ export default function NewBooking() {
           <div><span>{scheme === 'dp' ? 'Bayar sekarang (DP)' : 'Bayar sekarang'}</span><b>{pkg ? rupiah(pay) : '-'}</b></div>
           {scheme === 'dp' && pkg && <div><span>Sisa sebelum hari sesi</span><b>{rupiah(total - pay)}</b></div>}
           <p className="bk-muted">Jadwal ditahan 30 menit setelah kamu menekan tombol. Pembayaran lewat virtual account, QRIS, atau e-wallet (Midtrans) dan terkonfirmasi otomatis.</p>
+          <p className="bk-muted bk-legal">Dengan melanjutkan, kamu menyetujui <Link to="/ketentuan" target="_blank">Syarat &amp; Ketentuan</Link> dan <Link to="/privasi" target="_blank">Kebijakan Privasi</Link>, termasuk aturan pembatalan.</p>
           {error && <p className="bk-error" role="alert">{error}</p>}
           <button className="btn-primary" disabled={!ready || busy}>{busy ? 'Memproses...' : 'Lanjut ke pembayaran'}</button>
         </aside>

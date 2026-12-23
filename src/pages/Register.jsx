@@ -220,7 +220,7 @@ export default function Register() {
                 disabled={loading}
               />
               <span>
-                Saya setuju dengan ketentuan layanan dan kebijakan pembatalan studio
+                Saya setuju dengan <Link to="/ketentuan" target="_blank">Syarat &amp; Ketentuan</Link> dan <Link to="/privasi" target="_blank">Kebijakan Privasi</Link>
               </span>
             </label>
           </div>
@@ -239,6 +239,7 @@ export default function Register() {
 
         <div className="auth-divider"><span>atau daftar cepat</span></div>
         <GoogleButton label="Daftar dengan Google" onError={setFormError} />
+        <p className="auth-legal">Dengan mendaftar lewat Google, kamu menyetujui <Link to="/ketentuan" target="_blank">Syarat &amp; Ketentuan</Link> dan <Link to="/privasi" target="_blank">Kebijakan Privasi</Link>.</p>
 
         <p className="auth-footer">
           Sudah punya akun? <Link to="/login">Masuk</Link>

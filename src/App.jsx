@@ -24,6 +24,8 @@ import './theme.css';
 import './ui.css';
 
 // Halaman dashboard & admin dimuat terpisah (code-splitting) agar beranda lebih cepat.
+const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
+const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const CustomerDashboard = lazy(() => import('./pages/CustomerDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const NewBooking = lazy(() => import('./pages/NewBooking'));
@@ -61,6 +63,8 @@ export default function App() {
           <Route path="/portofolio" element={<Portfolio />} />
           <Route path="/harga" element={<Navigate to="/layanan" replace />} />
           <Route path="/kontak" element={<Contact />} />
+          <Route path="/ketentuan" element={<Terms />} />
+          <Route path="/privasi" element={<Privacy />} />
           <Route path="/layanan" element={<Services />} />
           <Route path="/layanan/:id" element={<Services />} />
 

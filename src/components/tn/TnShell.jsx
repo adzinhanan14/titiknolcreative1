@@ -272,6 +272,10 @@ function TnFooter({ image, settings: s, accountLink, reduce, onTop }) {
       </div>
       <div className="tn-footer-bar">
         <p>© {new Date().getFullYear()} titiknol creative · Est. 2012</p>
+        <nav className="tn-footer-legal" aria-label="Ketentuan">
+          <Link className="tn-link" to="/ketentuan">Syarat &amp; Ketentuan</Link>
+          <Link className="tn-link" to="/privasi">Kebijakan Privasi</Link>
+        </nav>
         <button type="button" className="tn-cta" onClick={onTop}>Kembali ke atas</button>
       </div>
     </footer>
