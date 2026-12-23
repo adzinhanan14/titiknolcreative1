@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, slotCapacity, startOptions, startRanges, teamsLeft, crewBusy, upcomingJobs, needsCrew, needsPhotos, photoLink, } from '../src/lib/rules.js';
+import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, slotCapacity, startOptions, startRanges, teamsLeft, crewBusy, upcomingJobs, needsCrew, needsPhotos, canReview, photoLink, } from '../src/lib/rules.js';
 
 const day = (times, date = '2027-01-05') => times.map((h) => ({ id: `${date}-${h}`, slot_date: date, start_time: `${String(h).padStart(2, '0')}:00:00`, end_time: `${String(h + 2).padStart(2, '0')}:00:00` }));
 const starts = (list) => list.map((s) => s.start_time.slice(0, 5));
@@ -92,4 +92,13 @@ test('hasil foto: penanda dan pemeriksaan link', () => {
   assert.equal(needsPhotos({ ...b, booking_date: '2099-01-05' }), false, 'sesi belum lewat');
   assert.equal(photoLink('  https://drive.google.com/drive/folders/abc?usp=sharing '), 'https://drive.google.com/drive/folders/abc?usp=sharing');
   for (const bad of ['', 'drive.google.com/abc', 'http://drive.google.com/a', 'javascript:alert(1)', 'https://']) assert.equal(photoLink(bad), '', bad);
+});
+
+test('ulasan: hanya setelah sesi selesai dan sekali', () => {
+  const b = { booking_date: '2020-01-05', start_time: '08:00:00', status: 'paid' };
+  assert.equal(canReview(b), true);
+  assert.equal(canReview({ ...b, testimonial_id: 'x' }), false);
+  assert.equal(canReview({ ...b, booking_date: '2099-01-05' }), false);
+  assert.equal(canReview({ ...b, booking_date: '2099-01-05', status: 'completed' }), true);
+  for (const status of ['pending', 'confirmed', 'cancelled', 'expired']) assert.equal(canReview({ ...b, status }), false, status);
 });

@@ -6,6 +6,7 @@ import {
 import {
   adminList, adminUpsert, adminRemove, adminSettings, saveSettings, uploadPortfolioImage, discardUpload, subscribeToTables,
 } from '../lib/api';
+import Stars from '../components/Stars';
 import { LANDING_SLOTS, LANDING_SECTIONS, slotRow } from '../lib/landingPhotos';
 
 const SECTION_LABEL = { ...Object.fromEntries(LANDING_SECTIONS), studio: 'Sudut studio' };
@@ -30,7 +31,7 @@ const TABS = {
   testimonials: {
     label: 'Testimoni', icon: MessageSquareQuote, image: false, noun: 'testimoni',
     title: (r) => r.customer_name, sub: (r) => r.role_label,
-    note: 'Testimoni yang terbit tampil di beranda sesuai Urutan.',
+    note: 'Ulasan dari customer masuk ke sini sebagai draf dan ditandai bintang. Tekan ikon mata untuk menampilkannya. Beranda menampilkan 6 testimoni dengan Urutan terkecil.',
     fields: [['customer_name', 'Nama pelanggan', 'text'], ['role_label', 'Keterangan (mis. Prewedding di Candi Prambanan)', 'text'], ['quote', 'Isi testimoni', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Terbit', 'check']],
     blank: { customer_name: '', role_label: '', quote: '', sort_order: 0, is_published: true },
   },
@@ -96,7 +97,7 @@ export default function AdminContent() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`sch-stat cnt-stat ${tab === k ? 'on' : ''} ${k === 'site_images' ? 'total' : k === 'portfolio_items' ? 'available' : 'booked'}`} onClick={() => setTab(k)}>
             <span className="sch-stat-label"><t.icon size={13} />{t.label}</span>
             <b>{c(k)}</b>
-            <small>{counts[k] ? (k === 'site_images' ? `foto pengganti, ${c(k, 1)} tampil` : `${c(k, 1)} tampil di situs`) : 'Memuat…'}</small>
+            <small>{counts[k] ? (k === 'site_images' ? `foto pengganti, ${c(k, 1)} tampil` : `${c(k, 1)} tampil di situs${k === 'testimonials' && c(k) > c(k, 1) ? `, ${c(k) - c(k, 1)} draf` : ''}`) : 'Memuat…'}</small>
           </button>
         ))}
         <button type="button" role="tab" aria-selected={tab === 'settings'} className={`sch-stat cnt-stat ${tab === 'settings' ? 'on' : ''} ${missing ? 'fill' : 'held'}`} onClick={() => setTab('settings')}>
@@ -191,6 +192,7 @@ function Crud({ table, cfg }) {
     if (!rows) return [];
     if (view === 'live') return rows.filter((r) => r.is_published);
     if (view === 'draft') return rows.filter((r) => !r.is_published);
+    if (view === 'review') return rows.filter((r) => r.rating);
     if (view) return rows.filter((r) => r.section === view);
     return rows;
   }, [rows, view]);
@@ -198,6 +200,7 @@ function Crud({ table, cfg }) {
   if (!rows) return <div className="loading-screen"><Loader2 size={28} className="spinner" /></div>;
 
   const filters = [['', 'Semua', rows.length], ['live', 'Tampil', rows.filter((r) => r.is_published).length], ['draft', 'Draf', rows.filter((r) => !r.is_published).length]];
+  if (table === 'testimonials') filters.push(['review', 'Ulasan customer', rows.filter((r) => r.rating).length]);
   if (table === 'site_images') filters.push(...Object.entries(SECTION_LABEL).map(([k, label]) => [k, label, rows.filter((r) => r.section === k).length]));
 
   return (
@@ -270,7 +273,7 @@ function Crud({ table, cfg }) {
         <ul className="cnt-quotes">
           {shown.map((r) => (
             <li key={r.id} className={r.is_published ? '' : 'draft'}>
-              <Quote size={18} className="cnt-q" />
+              {r.rating ? <span className="cnt-q"><Stars value={r.rating} /></span> : <Quote size={18} className="cnt-q" />}
               <p>{r.quote}</p>
               <div className="cnt-meta">
                 <span><b>{r.customer_name}</b><small>{r.role_label || '—'} · #{r.sort_order}{r.is_published ? '' : ' · Draf'}</small></span>
@@ -322,8 +325,9 @@ function Crud({ table, cfg }) {
               return (
                 <label key={name} className="bk-field"><span className="cnt-label">{label}{REQUIRED.includes(name) && <em className="cnt-req">wajib</em>}</span>
                   {type === 'textarea'
-                    ? <textarea className="adm-input" rows={name === 'quote' ? 5 : 3} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={REQUIRED.includes(name)} />
+                    ? <textarea className="adm-input" rows={name === 'quote' ? 5 : 3} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={REQUIRED.includes(name)} readOnly={name === 'quote' && !!form.rating} />
                     : <input className="adm-input" type={type} min={type === 'number' ? 0 : undefined} value={form[name] ?? ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required={REQUIRED.includes(name)} />}
+                  {name === 'quote' && form.rating && <small className="cus-hint">Ulasan asli customer, jadi isinya tidak bisa diubah.</small>}
                   {name === 'sort_order' && <small className="cus-hint">Angka kecil tampil lebih dulu.</small>}
                 </label>
               );

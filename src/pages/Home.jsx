@@ -5,6 +5,7 @@ import ScrollTrigger from 'gsap/ScrollTrigger';
 import { motion } from 'motion/react';
 import ScrollVelocity from '../components/reactbits/ScrollVelocity';
 import Magnet from '../components/reactbits/Magnet';
+import Stars from '../components/Stars';
 import TnShell from '../components/tn/TnShell';
 import { Chars, Words } from '../components/tn/Chars';
 import { useTn } from '../components/tn/context';
@@ -420,6 +421,7 @@ function HomeContent({ photos, onPhotos }) {
           <div className="tn-testi-stage" aria-live="polite">
             {testi.slice(0, 6).map((t, i) => (
               <figure key={t.id} className={`tn-testi-item${i === ti ? ' is-active' : ''}`}>
+                {t.rating && <Stars value={t.rating} size={18} />}
                 <blockquote className="tn-testi-quote tn-serif">“{t.quote}”</blockquote>
                 <figcaption className="tn-testi-cite">{t.customer_name}{t.role_label ? ` · ${t.role_label}` : ''}</figcaption>
               </figure>

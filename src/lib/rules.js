@@ -103,6 +103,8 @@ export const needsCrew = (b) => ["confirmed", "paid"].includes(b.status) && !(b.
 
 /** Sesi sudah lewat dan lunas, tetapi link hasil fotonya belum diisi. */
 export const needsPhotos = (b) => ["paid", "completed"].includes(b.status) && !b.photo_url && isPastSession(b);
+/** Pelanggan boleh memberi ulasan: sesi selesai dan belum pernah diulas. */
+export const canReview = (b) => !b.testimonial_id && (b.status === "completed" || (b.status === "paid" && isPastSession(b)));
 /** Link https yang rapi, atau "" bila tidak valid (aturan yang sama dijaga database). */
 export const photoLink = (raw) => {
   try {

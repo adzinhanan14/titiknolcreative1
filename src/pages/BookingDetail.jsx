@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle, Images } from 'lucide-react';
 import { fetchBooking, cancelBooking, requestCancellation, rupiah, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED, durationLabel, friendlyError, isPastSession, sessionTime } from '../lib/api';
 import { startPayment, syncPayment } from '../lib/payment';
+import ReviewBox from '../components/ReviewBox';
 import { useSettings } from '../lib/useSettings';
 
 function useCountdown(deadline, active, onEnd) {
@@ -157,6 +158,8 @@ export default function BookingDetail() {
           <a className="btn-primary bk-photo" href={b.photo_url} target="_blank" rel="noreferrer"><Images size={16} /> Lihat hasil foto</a>
         </section>
       )}
+
+      <ReviewBox booking={b} onSaved={load} />
 
       {pending && (
         <section className="bk-pay-card">

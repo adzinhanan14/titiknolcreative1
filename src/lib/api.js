@@ -127,7 +127,7 @@ export async function fetchBooking(id) {
   await supabase.rpc("release_expired_bookings");
   const { data, error } = await supabase
     .from("bookings")
-    .select("*, package:service_packages(name,price,duration_minutes,facilities), payments(*)")
+    .select("*, package:service_packages(name,price,duration_minutes,facilities), payments(*), review:testimonials(rating,quote,is_published)")
     .eq("id", id)
     .single();
   if (error) throw error;
@@ -600,9 +600,14 @@ export async function fetchSettings() {
   const { data } = await supabase.from("site_settings").select("key,value");
   return Object.fromEntries((data || []).map((r) => [r.key, r.value]));
 }
+export async function submitReview(bookingId, rating, quote) {
+  need();
+  const { error } = await supabase.rpc("submit_review", { p_booking_id: bookingId, p_rating: rating, p_quote: quote });
+  if (error) throw error;
+}
 export async function fetchTestimonials() {
   need();
-  const { data, error } = await supabase.from("testimonials").select("id,customer_name,role_label,quote").eq("is_published", true).order("sort_order").order("created_at");
+  const { data, error } = await supabase.from("testimonials").select("id,customer_name,role_label,quote,rating").eq("is_published", true).order("sort_order").order("created_at");
   if (error) throw error;
   return data || [];
 }
