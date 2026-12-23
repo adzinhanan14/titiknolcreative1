@@ -1,6 +1,8 @@
 // Pembungkus tipis Midtrans (Snap + Core API). Server key HANYA ada di sisi server.
 const isProd = Deno.env.get('MIDTRANS_IS_PRODUCTION') === 'true';
 const serverKey = Deno.env.get('MIDTRANS_SERVER_KEY') ?? '';
+// Sejak 28 Okt 2026 notifikasi ditandatangani dengan Signature Secret Key, yang bisa berbeda dari Server Key.
+const signatureKey = (Deno.env.get('MIDTRANS_SIGNATURE_KEY') ?? '').trim();
 const SNAP_URL = isProd ? 'https://app.midtrans.com/snap/v1/transactions' : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 const API_URL = isProd ? 'https://api.midtrans.com/v2' : 'https://api.sandbox.midtrans.com/v2';
 const auth = () => 'Basic ' + btoa(serverKey + ':');
@@ -32,10 +34,14 @@ async function sha512(s: string) {
   const b = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-// signature_key = SHA512(order_id + status_code + gross_amount + ServerKey)
+// signature_key = SHA512(order_id + status_code + gross_amount + Signature Secret Key)
+// Server Key tetap diterima: pada akun lama nilainya sama, dan notifikasi lama bisa dikirim ulang.
 export async function verifySignature(n: Record<string, string>) {
-  if (!serverKey || !n?.order_id || !n?.status_code || !n?.gross_amount || !n?.signature_key) return false;
-  return (await sha512(n.order_id + n.status_code + n.gross_amount + serverKey)) === n.signature_key;
+  if (!n?.order_id || !n?.status_code || !n?.gross_amount || !n?.signature_key) return false;
+  for (const key of [signatureKey, serverKey]) {
+    if (key && (await sha512(n.order_id + n.status_code + n.gross_amount + key)) === n.signature_key) return true;
+  }
+  return false;
 }
 
 export function mapStatus(s: { transaction_status?: string; fraud_status?: string }) {

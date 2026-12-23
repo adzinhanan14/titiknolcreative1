@@ -51,6 +51,7 @@ Foto landing page dikelola dari dashboard: **Admin → Konten → Foto Beranda &
 ## Midtrans
 - **Client Key** (publik) → `.env` (`VITE_MIDTRANS_CLIENT_KEY`).
 - **Server Key** (RAHASIA) → hanya lewat `supabase secrets set MIDTRANS_SERVER_KEY=...`; jangan pernah di file `.env` frontend atau di chat/screenshot.
+- **Signature Secret Key** (RAHASIA) → `MIDTRANS_SIGNATURE_KEY` di Supabase secrets. Dipakai untuk memeriksa keaslian notifikasi pembayaran.
 - Key tanpa awalan `SB-` = Production (uang sungguhan). Uji dulu dengan key Sandbox (`SB-Mid-…`) dan `MIDTRANS_IS_PRODUCTION=false`.
 
 ## Admin
