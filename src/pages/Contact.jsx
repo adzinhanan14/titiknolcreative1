@@ -66,7 +66,7 @@ function ContactContent() {
               <Link className="tn-btn tn-btn-ghost" to="/book/new">Pesan &amp; bayar online</Link>
             </Magnet>
           </div>
-          <p className="tn-contact-note">Pembayaran hanya dilakukan lewat sistem (Midtrans). Admin tidak akan meminta transfer manual ke rekening pribadi lewat chat.</p>
+          <p className="tn-contact-note">Pesanan lewat website hanya dibayar melalui Midtrans. Untuk pesanan yang dicatat admin, pastikan kamu membayar sesuai arahan dari nomor WhatsApp resmi kami.</p>
         </aside>
       </section>
 
