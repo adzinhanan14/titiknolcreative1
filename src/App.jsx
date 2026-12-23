@@ -11,6 +11,7 @@ import AuthCallback from './pages/AuthCallback';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Unauthorized from './pages/Unauthorized';
+import NotFound from './pages/NotFound';
 import About from './pages/About';
 import Portfolio from './pages/Portfolio';
 import Services from './pages/Services';
@@ -97,7 +98,7 @@ export default function App() {
           </Route>
 
           <Route path="/unauthorized" element={<Unauthorized />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
       </AuthProvider>

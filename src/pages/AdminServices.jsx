@@ -23,6 +23,7 @@ import {
   updatePackage,
   deletePackage,
   rupiah,
+  durationLabel,
   uploadPortfolioImage,
   uploadPackagePhoto,
   subscribeToTables,
@@ -335,7 +336,7 @@ export default function AdminServices() {
                       <td>{rupiah(item.price)}</td>
                       <td>
                         {item.duration_minutes
-                          ? item.duration_minutes + " menit"
+                          ? durationLabel(item.duration_minutes)
                           : "-"}
                       </td>
                       <td>

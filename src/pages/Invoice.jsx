@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { fetchBooking, rupiah, hhmm, fmtDate } from '../lib/api';
+import { fetchBooking, friendlyError, rupiah, hhmm, fmtDate } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 
 export default function Invoice() {
@@ -9,7 +9,7 @@ export default function Invoice() {
   const s = useSettings();
   const [b, setB] = useState(null);
   const [err, setErr] = useState('');
-  useEffect(() => { fetchBooking(id).then(setB).catch((e) => setErr(e.message)); }, [id]);
+  useEffect(() => { fetchBooking(id).then(setB).catch((e) => setErr(friendlyError(e))); }, [id]);
   if (err) return <main className="bk"><p className="bk-error">{err}</p></main>;
   if (!b) return <main className="bk"><p className="bk-muted">Memuat invoice…</p></main>;
 
@@ -39,7 +39,7 @@ export default function Invoice() {
         <table className="inv-table">
           <thead><tr><th>Deskripsi</th><th className="r">Jumlah</th></tr></thead>
           <tbody>
-            <tr><td>{b.package?.name} — {fmtDate(b.booking_date, { day: 'numeric', month: 'long', year: 'numeric' })}, {hhmm(b.start_time)} WIB{b.location ? ` (${b.location})` : ''}</td><td className="r">{rupiah(total)}</td></tr>
+            <tr><td>{b.package?.name || 'Sesi foto'} — {fmtDate(b.booking_date, { day: 'numeric', month: 'long', year: 'numeric' })}, {hhmm(b.start_time)} WIB{b.location ? ` (${b.location})` : ''}</td><td className="r">{rupiah(total)}</td></tr>
           </tbody>
         </table>
         <h3>Pembayaran</h3>

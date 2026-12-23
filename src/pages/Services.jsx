@@ -8,7 +8,7 @@ import { useTn } from '../components/tn/context';
 import useTnReveal from '../components/tn/useTnReveal';
 import Magnet from '../components/reactbits/Magnet';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { fetchServices, fetchPackagesFull, packagesForService, rupiah, wasPrice } from '../lib/api';
+import { fetchServices, fetchPackagesFull, packagesForService, rupiah, wasPrice, durationLabel } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { splitList } from '../lib/format';
 
@@ -99,7 +99,7 @@ function ServicesContent() {
                   <div className="tn-pkg-body">
                     <h3 className="tn-serif">{p.name}</h3>
                     <p className="tn-pkg-price">{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</p>
-                    <p className="tn-pkg-dp">DP 50% = {rupiah(Number(p.price) / 2)}{p.duration_minutes ? ` · ${p.duration_minutes} menit` : ''}</p>
+                    <p className="tn-pkg-dp">DP 50% = {rupiah(Number(p.price) / 2)}{p.duration_minutes ? ` · ${durationLabel(p.duration_minutes)}` : ''}</p>
                     {(splitList(p.facilities).length > 0 || p.description) && (
                       <ul className="tn-pkg-list">
                         {splitList(p.facilities).map((f) => <li key={f}>{f}</li>)}

@@ -390,3 +390,9 @@ html.tn-motion-off .tn-tunnel-track { animation: none; }
 .tn-btn-wa { display: inline-flex; align-items: center; gap: 10px; background: #25d366; color: #06230f; font-weight: 700; }
 .tn-btn-wa:hover { background: #1ebe5b; color: #06230f; }
 @media (max-width: 640px) { .tn-cta-wa { flex-direction: column; align-items: flex-start; } .tn-cta-wa .tn-btn-wa { width: 100%; justify-content: center; } }
+
+/* Ponsel sempit: cukup ikon garis tiga supaya logo tidak menempel ke tulisan MENU */
+@media (max-width: 480px) {
+  .tn-menu-btn > span:not(.tn-menu-lines) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tn-menu-btn { min-width: 44px; justify-content: flex-end; }
+}

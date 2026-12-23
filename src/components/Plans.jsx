@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
-import { rupiah, wasPrice } from '../lib/api';
+import { rupiah, wasPrice, durationLabel } from '../lib/api';
 import { splitList } from '../lib/format';
 import SpotlightCard from './reactbits/SpotlightCard';
 import StarBorder from './reactbits/StarBorder';
@@ -15,7 +15,7 @@ export default function Plans({ packages, serviceId }) {
           <SpotlightCard className="plan" spotlightColor="#c9a36e" intensity={0.18} style={{ background: '#171613', height: '100%' }}>
             <h3>{p.name}</h3>
             <div className="price">{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</div>
-            <div className="dp">DP 50% = {rupiah(Number(p.price) / 2)}{p.duration_minutes ? ` · ${p.duration_minutes} menit` : ''}</div>
+            <div className="dp">DP 50% = {rupiah(Number(p.price) / 2)}{p.duration_minutes ? ` · ${durationLabel(p.duration_minutes)}` : ''}</div>
             <ul>
               {splitList(p.facilities).map((f) => <li key={f}><Check size={16} /> {f}</li>)}
               {!p.facilities && p.description && <li><Check size={16} /> {p.description}</li>}

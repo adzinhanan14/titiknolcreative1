@@ -4,7 +4,7 @@ import { ArrowUpRight, CalendarDays, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
-  STATUS_LABEL, PAYMENT_STATUS_LABEL, rupiah, hhmm, fmtDate, subscribeToTables,
+  STATUS_LABEL, PAYMENT_STATUS_LABEL, rupiah, hhmm, fmtDate, subscribeToTables, isPastSession, isValidPhone, PHONE_HINT, friendlyError,
 } from '../lib/api';
 
 const TABS = [['bookings', 'Pesanan'], ['payments', 'Pembayaran'], ['account', 'Akun']];
@@ -22,10 +22,10 @@ export default function CustomerDashboard() {
     if (!isSupabaseConfigured || !user) return;
     const { data, error: e } = await supabase
       .from('bookings')
-      .select('id,booking_code,status,payment_status,payment_scheme,booking_date,start_time,total_price,dp_amount,payment_deadline,created_at,package:service_packages(name,image_url),payments(id,amount,payment_type,status,method,paid_at,created_at)')
+      .select('id,booking_code,status,payment_status,payment_scheme,booking_date,start_time,total_price,dp_amount,payment_deadline,created_at,package:service_packages(name,image_url,duration_minutes),payments(id,amount,payment_type,status,method,paid_at,created_at)')
       .eq('customer_id', user.id)
       .order('created_at', { ascending: false });
-    if (e) setError(e.message); else setBookings(data || []);
+    if (e) setError(friendlyError(e)); else setBookings(data || []);
     setLoading(false);
   }, [user]);
 
@@ -35,7 +35,8 @@ export default function CustomerDashboard() {
     return subscribeToTables([{ table: 'bookings', filter: `customer_id=eq.${user.id}` }, 'payments'], () => void load(), { channelName: 'customer-dashboard' });
   }, [load, user]);
 
-  const upcoming = useMemo(() => bookings.filter((b) => ACTIVE.includes(b.status)).sort((a, b) => a.booking_date.localeCompare(b.booking_date))[0], [bookings]);
+  const upcoming = useMemo(() => bookings.filter((b) => ACTIVE.includes(b.status) && !isPastSession(b))
+    .sort((a, b) => (a.booking_date + a.start_time).localeCompare(b.booking_date + b.start_time))[0], [bookings]);
   const payments = useMemo(() => bookings.flatMap((b) => (b.payments || []).map((p) => ({ ...p, booking: b })))
     .sort((a, b) => (b.paid_at || b.created_at).localeCompare(a.paid_at || a.created_at)), [bookings]);
 
@@ -136,10 +137,11 @@ function AccountForm({ user, profile, onSaved }) {
 
   const save = async (e) => {
     e.preventDefault();
+    if (phone.trim() && !isValidPhone(phone)) { setMsg({ err: true, text: `Nomor WhatsApp tidak valid. ${PHONE_HINT}` }); return; }
     setBusy(true); setMsg(null);
     const { data, error } = await supabase.from('profiles').update({ full_name: name.trim(), phone: phone.trim() || null }).eq('id', user.id).select().single();
     setBusy(false);
-    if (error) setMsg({ err: true, text: error.message });
+    if (error) setMsg({ err: true, text: friendlyError(error) });
     else { onSaved?.(data); setMsg({ text: 'Profil tersimpan.' }); }
   };
   const resetPw = async () => {

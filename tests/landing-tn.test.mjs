@@ -75,7 +75,7 @@ test('koreografi scroll mengikuti video referensi (pin + huruf blur)', () => {
   assert.doesNotMatch(home, /pin: true/);
 });
 
-test('semua halaman publik memakai kerangka & tema yang sama, tanpa logo WhatsApp', async () => {
+test('semua halaman publik memakai kerangka & tema yang sama, tanpa tombol WhatsApp melayang', async () => {
   assert.match(layout, /<TnShell/);
   assert.match(home, /<TnShell/);
   for (const f of ['About', 'Portfolio', 'Services', 'Contact']) {
@@ -83,10 +83,10 @@ test('semua halaman publik memakai kerangka & tema yang sama, tanpa logo WhatsAp
     assert.match(src, /TnPageHero/, f);
     assert.match(src, /useTnReveal/, f);
   }
-  for (const src of [home, shell]) assert.doesNotMatch(src, /tn-wa|WaIcon|wa-float/);
-  assert.doesNotMatch(css, /\.tn-wa/);
+  for (const src of [home, shell]) assert.doesNotMatch(src, /className="tn-wa"|wa-float/);
+  assert.doesNotMatch(css, /\.tn-wa\b(?!-)/);
   const main = await readFile('src/main.jsx', 'utf8');
-  assert.match(main, /@fontsource\/instrument-serif/);
+  assert.match(main, /@fontsource\/bebas-neue/);
 });
 
 test('Layanan & Harga mempertahankan alur pembelian lama', async () => {
@@ -96,6 +96,10 @@ test('Layanan & Harga mempertahankan alur pembelian lama', async () => {
   assert.match(port, /createPortal\(/);
 });
 
-test('palet warna baru dipakai', () => {
-  for (const hex of ['#2C2C2C', '#612D53', '#853953', '#F3F4F4']) assert.ok(css.includes(hex), hex);
+test('tema publik memakai token warna bersama dari theme.css', async () => {
+  const theme = await readFile('src/theme.css', 'utf8');
+  for (const [tn, c] of [['--tn-bg', '--c-ink'], ['--tn-plum', '--c-accent'], ['--tn-text', '--c-bone']]) {
+    assert.ok(css.includes(`${tn}: var(${c});`), tn);
+    assert.match(theme, new RegExp(`${c}:\\s*#`), c);
+  }
 });

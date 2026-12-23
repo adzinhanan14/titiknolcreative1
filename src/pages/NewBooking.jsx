@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { splitList } from '../lib/format';
-import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate } from '../lib/api';
+import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate, startOptions, durationLabel, isValidPhone, PHONE_HINT, friendlyError } from '../lib/api';
 
 export default function NewBooking() {
   const { user, profile } = useAuth();
@@ -33,22 +33,20 @@ export default function NewBooking() {
         const want = p.find((x) => x.id === params.get('package'));
         if (want?.service_id) setSvcId((cur) => cur || want.service_id);
       })
-      .catch((e) => setLoadError(e.message))
+      .catch((e) => setLoadError(friendlyError(e)))
       .finally(() => setLoading(false));
   }, []);
 
   const pkg = packages.find((p) => p.id === pkgId);
   const needMinutes = Number(pkg?.duration_minutes) || 0;
 
-  // Hanya slot yang cukup panjang untuk durasi paket terpilih (aturan yang sama dicek di server).
+  // Jam mulai yang cukup untuk durasi paket; paket panjang memakai beberapa slot berurutan (dicek lagi di server).
+  const options = useMemo(() => startOptions(slots, needMinutes), [slots, needMinutes]);
   const days = useMemo(() => {
     const m = new Map();
-    const toMin = (t) => { const [h, mi] = String(t).split(':').map(Number); return h * 60 + mi; };
-    slots
-      .filter((s) => !needMinutes || toMin(s.end_time) - toMin(s.start_time) >= needMinutes)
-      .forEach((s) => m.set(s.slot_date, [...(m.get(s.slot_date) || []), s]));
+    options.forEach((s) => m.set(s.slot_date, [...(m.get(s.slot_date) || []), s]));
     return m;
-  }, [slots, needMinutes]);
+  }, [options]);
 
   // Paket diganti → slot yang dipilih bisa jadi tidak muat lagi
   useEffect(() => {
@@ -59,8 +57,9 @@ export default function NewBooking() {
   const shownPkgs = svcId ? packagesForService(packages, svcId) : packages;
   const total = pkg ? Number(pkg.price) : 0;
   const pay = scheme === 'dp' ? total / 2 : total;
-  const needPhone = !profile?.phone;
-  const ready = pkg && (!services.length || svcId) && slotId && (!needPhone || phone.trim().length >= 8);
+  const needPhone = !isValidPhone(profile?.phone);
+  const picked = options.find((s) => s.id === slotId);
+  const ready = pkg && (!services.length || svcId) && slotId && (!needPhone || isValidPhone(phone));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -72,7 +71,7 @@ export default function NewBooking() {
       const b = await createBooking({ packageId: pkgId, slotId, location, notes, scheme });
       nav(`/booking/${b.id}?pay=1`, { replace: true }); // langsung buka pembayaran
     } catch (err) {
-      setError(err.message);
+      setError(friendlyError(err));
       // slot mungkin baru saja diambil orang lain: muat ulang kalender
       fetchOpenSlots().then(setSlots).catch(() => {});
       setSlotId('');
@@ -106,7 +105,7 @@ export default function NewBooking() {
                 <input type="radio" name="pkg" value={p.id} checked={pkgId === p.id} onChange={() => setPkgId(p.id)} />
                 <b>{p.name}</b>
                 <span>{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</span>
-                {p.duration_minutes && <small>{p.duration_minutes} menit</small>}
+                {p.duration_minutes && <small>{durationLabel(p.duration_minutes)}</small>}
                 {p.facilities && <small>{splitList(p.facilities).join(' · ')}</small>}
               </label>
             ))}
@@ -116,7 +115,7 @@ export default function NewBooking() {
         <section className="bk-block">
           <h2>2. Pilih tanggal dan jam</h2>
           {days.size === 0 ? (
-            <p className="bk-muted">Belum ada jadwal kosong. Hubungi admin studio untuk membuka jadwal.</p>
+            <p className="bk-muted">{needMinutes && slots.length ? `Belum ada jadwal kosong selama ${durationLabel(needMinutes)} berturut-turut untuk paket ini. Hubungi admin studio.` : 'Belum ada jadwal kosong. Hubungi admin studio untuk membuka jadwal.'}</p>
           ) : (
             <>
               <div className="bk-chips" role="group" aria-label="Tanggal">
@@ -143,7 +142,8 @@ export default function NewBooking() {
           <h2>3. Detail dan pembayaran</h2>
           {needPhone && (
             <label className="bk-field">Nomor telepon / WhatsApp
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="08xxxxxxxxxx" required />
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="08xxxxxxxxxx" required aria-invalid={Boolean(phone.trim()) && !isValidPhone(phone)} />
+              {phone.trim() && !isValidPhone(phone) && <small>Nomor belum valid. {PHONE_HINT}</small>}
             </label>
           )}
           <label className="bk-field">Lokasi pemotretan
@@ -160,7 +160,7 @@ export default function NewBooking() {
 
         <aside className="bk-sum" aria-live="polite">
           <div><span>Paket</span><b>{pkg ? pkg.name : '-'}</b></div>
-          <div><span>Jadwal</span><b>{slotId ? `${fmtDate(date, { day: 'numeric', month: 'short' })}, ${hhmm(slots.find((s) => s.id === slotId)?.start_time)}` : '-'}</b></div>
+          <div><span>Jadwal</span><b>{slotId ? `${fmtDate(date, { day: 'numeric', month: 'short' })}, ${hhmm(picked?.start_time)}–${hhmm(picked?.end_time)}` : '-'}</b></div>
           <div><span>Total</span><b>{pkg ? rupiah(total) : '-'}</b></div>
           <div><span>{scheme === 'dp' ? 'Bayar sekarang (DP)' : 'Bayar sekarang'}</span><b>{pkg ? rupiah(pay) : '-'}</b></div>
           {scheme === 'dp' && pkg && <div><span>Sisa sebelum hari sesi</span><b>{rupiah(total - pay)}</b></div>}

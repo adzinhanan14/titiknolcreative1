@@ -11,6 +11,8 @@ export function AuthProvider({ children }) {
   // id user yang profilnya sudah selesai dimuat. Selama belum cocok dengan user aktif,
   // role belum diketahui → dianggap masih loading (mencegah redirect salah ke /unauthorized).
   const [profileFor, setProfileFor] = useState(null);
+  // Keluar lewat tombol: login berikutnya (bisa akun lain) tidak dikembalikan ke halaman akun sebelumnya.
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -42,6 +44,7 @@ export function AuthProvider({ children }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
+        setSignedOut(false);
         setUser(session.user);
         // jangan await panggilan Supabase langsung di dalam callback ini (bisa deadlock)
         setTimeout(async () => { await loadProfile(session.user.id); setLoading(false); }, 0);
@@ -117,8 +120,9 @@ export function AuthProvider({ children }) {
   };
 
   const signOut = async () => {
+    setSignedOut(true);
     const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    if (error) { setSignedOut(false); throw error; }
     setUser(null);
     setProfile(null);
     setProfileFor(null);
@@ -133,6 +137,7 @@ export function AuthProvider({ children }) {
       user,
       profile,
       loading: authLoading,
+      signedOut,
       error,
       signUp,
       signIn,

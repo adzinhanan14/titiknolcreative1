@@ -76,7 +76,7 @@ function PortfolioContent({ list, loading, isSample }) {
             </div>
           )}
         </div>
-        {isSample && <p className="tn-note-line" data-tn-fade>Contoh tampilan. Foto asli akan tampil setelah admin mengunggah portofolio.</p>}
+        {isSample && <p className="tn-note-line" data-tn-fade>Foto ilustrasi untuk gambaran konsep sesi.</p>}
         {loading ? <p className="tn-muted">Memuat…</p> : (
           <div className="tn-gallery">
             {shown.map((it, i) => (

@@ -1,4 +1,7 @@
 import { supabase, isSupabaseConfigured } from "./supabase";
+import { friendlyError } from "./rules";
+
+export * from "./rules";
 
 // Aktif otomatis bila client key Midtrans diisi di .env (VITE_MIDTRANS_CLIENT_KEY).
 export const PAYMENT_ENABLED = Boolean(import.meta.env.VITE_MIDTRANS_CLIENT_KEY);
@@ -277,7 +280,7 @@ export async function fetchAdminBookings(filters = {}) {
     .select(`
       *,
       customer:profiles(full_name, email, phone),
-      package:service_packages(name, price),
+      package:service_packages(name, price, duration_minutes),
       payments(*)
     `)
     .order("created_at", { ascending: false });
@@ -433,18 +436,18 @@ export async function rescheduleBooking(bookingId, newSlotId) {
 
 export async function fetchAdminStats() {
   need();
-  const [bookingsRes, paymentsRes, usersRes, slotsRes] = await Promise.all([
+  const [bookingsRes, paymentsRes, usersRes, upcomingRes] = await Promise.all([
     supabase.from("bookings").select("status", { count: "exact" }),
     supabase.from("payments").select("amount", { count: "exact" }).eq("status", "paid"),
     supabase.from("profiles").select("id", { count: "exact" }).eq("role", "customer"),
-    supabase.from("schedule_slots").select("id", { count: "exact" }).eq("status", "booked").gte("slot_date", todayJakarta()),
+    supabase.from("bookings").select("id", { count: "exact", head: true }).in("status", ["confirmed", "paid"]).gte("booking_date", todayJakarta()),
   ]);
 
   const revenue = paymentsRes.data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
   const pendingBookings = bookingsRes.data?.filter(b => b.status === "pending").length || 0;
   const confirmedBookings = bookingsRes.data?.filter(b => b.status === "confirmed").length || 0;
   const completedBookings = bookingsRes.data?.filter(b => b.status === "completed").length || 0;
-  const upcomingSlots = slotsRes.count || 0;
+  const upcomingSessions = upcomingRes.count || 0;
 
   return {
     totalBookings: bookingsRes.count || 0,
@@ -453,7 +456,7 @@ export async function fetchAdminStats() {
     completedBookings,
     totalRevenue: revenue,
     totalCustomers: usersRes.count || 0,
-    upcomingSessions: upcomingSlots,
+    upcomingSessions,
   };
 }
 
@@ -578,7 +581,7 @@ export async function setDateClosed(date, closed) {
   return data;
 }
 export async function fnError(error) {
-  try { const j = await error.context.json(); return j.error || error.message; } catch { return error.message; }
+  try { const j = await error.context.json(); return j.error || friendlyError(error); } catch { return friendlyError(error); }
 }
 
 /* ================= Admin: konten ================= */
@@ -639,16 +642,18 @@ export async function uploadPortfolioImage(file) {
 export async function fetchAdminOverview() {
   need();
   const today = todayJakarta(), week = todayJakarta(7);
-  const [cancelReq, refunds, overdue, upcoming, failedMail] = await Promise.all([
+  const [cancelReq, refunds, overdue, unfinished, upcoming, failedMail] = await Promise.all([
     supabase.from("bookings").select("id,booking_code,customer_name,cancel_reason,booking_date").not("cancel_requested_at", "is", null).in("status", ["confirmed", "paid"]),
     supabase.from("payments").select("id,booking_id,amount,refund_amount,refund_status,booking:bookings(booking_code,customer_name)").in("refund_status", ["requested", "manual_needed"]),
     supabase.from("bookings").select("id,booking_code,customer_name,settlement_due_at").eq("status", "confirmed").lt("settlement_due_at", new Date().toISOString()),
+    supabase.from("bookings").select("id,booking_code,customer_name,booking_date").eq("status", "paid").lt("booking_date", today).order("booking_date"),
     supabase.from("bookings").select("id,booking_code,customer_name,customer_phone,booking_date,start_time,status,package:service_packages(name)").in("status", ["confirmed", "paid"]).gte("booking_date", today).lte("booking_date", week).order("booking_date").order("start_time"),
-    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("send_status", "failed"),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("send_status", "failed").gt("attempts", 0).gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()),
   ]);
   return {
-    cancelReq: cancelReq.data || [], refunds: refunds.data || [], overdue: overdue.data || [],
-    upcoming: upcoming.data || [], failedMail: failedMail.count || 0,
+    cancelReq: cancelReq.data || [], refunds: refunds.data || [], overdue: overdue.data || [], unfinished: unfinished.data || [],
+    upcoming: upcoming.data || [],
+    failedMail: failedMail.count || 0, // attempts = 0 berarti sengaja dilewati, bukan gagal kirim
   };
 }
 export const waPhone = (p) => String(p || "").replace(/\D/g, "").replace(/^0/, "62");

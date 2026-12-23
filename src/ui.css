@@ -243,3 +243,15 @@
 }
 .bk-pay-card .bk-check { margin: 0 0 0 10px; }
 @media (max-width: 560px) { .bk-pay-card .bk-check { margin: 12px 0 0; width: 100%; } }
+
+/* Status pembayaran: berhasil hijau, gagal merah, sisanya netral */
+.bk-pay li em { color: var(--c-stone); }
+.bk-pay li em.is-paid { color: var(--c-ok); }
+.bk-pay li em.is-failed { color: var(--c-accent-soft); }
+
+/* Bar atas admin di ponsel: tombol keluar harus tetap terlihat */
+@media (max-width: 560px) {
+  .dashboard-header { padding: 0 14px; }
+  .dashboard-header .header-right { gap: 8px; }
+  .dashboard-header .role-badge, .dashboard-header .user-name { display: none; }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle } from 'lucide-react';
-import { fetchBooking, cancelBooking, requestCancellation, rupiah, hhmm, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED } from '../lib/api';
+import { fetchBooking, cancelBooking, requestCancellation, rupiah, hhmm, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED, durationLabel, friendlyError, isPastSession } from '../lib/api';
 import { startPayment, syncPayment } from '../lib/payment';
 import { useSettings } from '../lib/useSettings';
 
@@ -21,8 +21,10 @@ function useCountdown(deadline, active, onEnd) {
   return `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
 }
 
-const STEPS = ['Dipesan', 'DP dibayar', 'Lunas', 'Selesai'];
-const stepIndex = (b) => ({ pending: 0, confirmed: 1, paid: 2, completed: 3 }[b.status] ?? -1);
+// Bayar penuh tidak punya tahap DP.
+const stepsOf = (b) => (b.payment_scheme === 'dp'
+  ? [['pending', 'Dipesan'], ['confirmed', 'DP dibayar'], ['paid', 'Lunas'], ['completed', 'Selesai']]
+  : [['pending', 'Dipesan'], ['paid', 'Lunas'], ['completed', 'Selesai']]);
 const METHOD = { va: 'Virtual account', qris: 'QRIS', ewallet: 'E-wallet', card: 'Kartu', other: 'Lainnya' };
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
@@ -39,7 +41,7 @@ export default function BookingDetail() {
   const [showCancel, setShowCancel] = useState(false);
   const autoPay = useRef(false);
 
-  const load = useCallback(() => fetchBooking(id).then((d) => { setB(d); return d; }).catch((e) => setError(e.message)), [id]);
+  const load = useCallback(() => fetchBooking(id).then((d) => { setB(d); return d; }).catch((e) => setError(friendlyError(e))), [id]);
   useEffect(() => { load(); }, [load]);
 
   // Status diubah oleh webhook Midtrans; sebagai cadangan, server juga diminta mengecek
@@ -64,7 +66,7 @@ export default function BookingDetail() {
       const d = await load();
       if (r?.changed) setInfo('Pembayaran terkonfirmasi.');
       else if (d?.status === 'pending') setInfo('Belum ada pembayaran yang diterima Midtrans untuk tagihan ini.');
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(friendlyError(e)); }
     finally { setSyncing(false); }
   }, [b, load]);
 
@@ -98,7 +100,7 @@ export default function BookingDetail() {
         onDone: (r) => { setInfo(r === 'success' ? 'Pembayaran diterima. Menunggu konfirmasi dari Midtrans…' : r === 'pending' ? 'Menunggu pembayaranmu. Selesaikan sesuai instruksi (mis. transfer ke virtual account).' : ''); if (r === 'error') setError('Pembayaran gagal. Silakan coba lagi.'); if (r !== 'error') waitForChange(prev); },
         onClose: () => { setBusy(false); load(); },
       });
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(friendlyError(e)); }
     finally { setBusy(false); }
   }, [b, waitForChange, load]);
 
@@ -118,18 +120,19 @@ export default function BookingDetail() {
   const onCancelDirect = async () => {
     if (!window.confirm('Batalkan pesanan ini? Jadwal akan dilepas.')) return;
     setBusy(true); setError('');
-    try { await cancelBooking(b.id); await load(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { await cancelBooking(b.id); await load(); } catch (e) { setError(friendlyError(e)); } finally { setBusy(false); }
   };
   const onRequestCancel = async () => {
     setBusy(true); setError('');
-    try { await requestCancellation(b.id, reason); setShowCancel(false); await load(); setInfo('Pengajuan pembatalan terkirim. Admin akan memprosesnya dan mengabari lewat email.'); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { await requestCancellation(b.id, reason); setShowCancel(false); await load(); setInfo('Pengajuan pembatalan terkirim. Admin akan memprosesnya dan mengabari lewat email dan WhatsApp.'); }
+    catch (e) { setError(friendlyError(e)); } finally { setBusy(false); }
   };
 
   if (!b && !error) return <div className="loading-screen"><Loader2 size={32} className="spinner" /><p>Memuat pesanan...</p></div>;
   if (!b) return <main className="bk"><Link to="/dashboard" className="bk-back"><ArrowLeft size={16} /> Dashboard</Link><p className="bk-error" role="alert">{error}</p></main>;
 
-  const si = stepIndex(b);
+  const steps = stepsOf(b);
+  const si = steps.findIndex(([k]) => k === b.status);
   const active = ['pending', 'confirmed', 'paid'].includes(b.status);
   const wa = s.wa_number ? waLink(s.wa_number, `Halo, saya mau tanya pesanan ${b.booking_code}.`) : null;
 
@@ -141,7 +144,7 @@ export default function BookingDetail() {
 
       {si >= 0 ? (
         <ol className="stepper" aria-label="Progres pesanan">
-          {STEPS.map((t, i) => <li key={t} className={i < si ? 'done' : i === si ? 'now' : ''}><span>{i < si ? <Check size={14} /> : i + 1}</span>{t}</li>)}
+          {steps.map(([, t], i) => <li key={t} className={i < si ? 'done' : i === si ? 'now' : ''}><span>{i < si ? <Check size={14} /> : i + 1}</span>{t}</li>)}
         </ol>
       ) : <p className="bk-muted">{b.status === 'expired' ? 'Pembayaran tidak diterima tepat waktu, jadwal sudah dilepas.' : 'Pesanan ini dibatalkan.'}{b.cancel_reason ? ` Alasan: ${b.cancel_reason}` : ''}</p>}
 
@@ -173,7 +176,7 @@ export default function BookingDetail() {
       {b.cancel_requested_at && active && <p className="bk-note"><AlertTriangle size={14} /> Pembatalan diajukan pada {dtf(b.cancel_requested_at)}. Menunggu diproses admin.</p>}
 
       <dl className="bk-dl">
-        <dt>Paket</dt><dd>{b.package?.name}</dd>
+        <dt>Paket</dt><dd>{b.package?.name || 'Sesi foto'}{b.package?.duration_minutes ? ` · ${durationLabel(b.package.duration_minutes)}` : ''}</dd>
         <dt>Jadwal</dt><dd>{fmtDate(b.booking_date)}, {hhmm(b.start_time)} WIB</dd>
         {b.location && (<><dt>Lokasi</dt><dd>{b.location}</dd></>)}
         {b.notes && (<><dt>Catatan</dt><dd>{b.notes}</dd></>)}
@@ -191,7 +194,7 @@ export default function BookingDetail() {
                   {p.status === 'pending' && p.expires_at && <small> · bayar sebelum {dtf(p.expires_at)}</small>}
                   {p.refund_status !== 'none' && <small> · Refund: {REFUND_LABEL[p.refund_status]}{p.refund_amount > 0 ? ` ${rupiah(p.refund_amount)}` : ''}</small>}
                 </span>
-                <b>{rupiah(p.amount)}</b><em>{PAYMENT_STATUS_LABEL[p.status] || p.status}</em>
+                <b>{rupiah(p.amount)}</b><em className={`is-${p.status}`}>{PAYMENT_STATUS_LABEL[p.status] || p.status}</em>
               </li>
             ))}
           </ul>
@@ -203,7 +206,7 @@ export default function BookingDetail() {
         {hasPaid && <Link className="btn-secondary" to={`/booking/${b.id}/invoice`}><FileText size={16} /> Invoice</Link>}
         {wa && <a className="btn-secondary" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Hubungi admin</a>}
         {pending && !hasPaid && <button className="btn-secondary" onClick={onCancelDirect} disabled={busy}>Batalkan pesanan</button>}
-        {['confirmed', 'paid'].includes(b.status) && !b.cancel_requested_at && <button className="btn-secondary" onClick={() => setShowCancel(!showCancel)}>Ajukan pembatalan</button>}
+        {['confirmed', 'paid'].includes(b.status) && !b.cancel_requested_at && !isPastSession(b) && <button className="btn-secondary" onClick={() => setShowCancel(!showCancel)}>Ajukan pembatalan</button>}
       </div>
 
       {showCancel && (

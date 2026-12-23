@@ -89,6 +89,7 @@ export default function AdminDashboard() {
     ...ov.cancelReq.map((b) => ({ k: 'c' + b.id, icon: Ban, tone: 'alert', t: 'Pengajuan pembatalan', code: b.booking_code, who: b.customer_name, d: b.cancel_reason || 'Tanpa alasan' })),
     ...ov.refunds.map((p) => ({ k: 'r' + p.id, icon: Undo2, tone: 'warn', t: p.refund_status === 'manual_needed' ? 'Refund perlu transfer manual' : 'Refund menunggu diproses', code: p.booking?.booking_code, who: p.booking?.customer_name, d: rupiah(p.refund_amount) })),
     ...ov.overdue.map((b) => ({ k: 'o' + b.id, icon: Clock, tone: 'warn', t: 'Pelunasan lewat tenggat', code: b.booking_code, who: b.customer_name, d: 'Hubungi pelanggan atau batalkan' })),
+    ...ov.unfinished.map((b) => ({ k: 'u' + b.id, icon: CheckCircle2, tone: 'warn', t: 'Sesi lewat, belum selesai', code: b.booking_code, who: b.customer_name, d: fmtDate(b.booking_date, { day: 'numeric', month: 'short' }) })),
   ];
   const todaySessions = ov.upcoming.filter((b) => b.booking_date === today);
   const series = rev ? buildSeries(mode, rev) : [];
@@ -118,7 +119,7 @@ export default function AdminDashboard() {
         <Link to="/admin/pesanan?filter=aksi" className={`sch-stat dash-stat ${todo.length ? 'fill' : 'available'}`}>
           <span className="sch-stat-label"><i />Perlu tindakan</span>
           <b>{todo.length}</b>
-          <small>{todo.length ? 'Pembatalan, refund, atau pelunasan' : 'Semua beres'}</small>
+          <small>{todo.length ? 'Pembatalan, refund, pelunasan, sesi lewat' : 'Semua beres'}</small>
         </Link>
         <Link to="/admin/pesanan" className="sch-stat dash-stat booked">
           <span className="sch-stat-label"><i />Sesi mendatang</span>
@@ -163,7 +164,7 @@ export default function AdminDashboard() {
           ) : (
             <div className="dash-ok"><CheckCircle2 size={22} /><p>Tidak ada yang menunggu. Semua pesanan aman.</p></div>
           )}
-          {ov.failedMail > 0 && <div className="bko-alert"><MailWarning size={16} /><span>{ov.failedMail} email notifikasi gagal terkirim. Periksa pengaturan SMTP/email pengirim.</span></div>}
+          {ov.failedMail > 0 && <div className="bko-alert"><MailWarning size={16} /><span>{ov.failedMail} email notifikasi gagal terkirim dalam 7 hari terakhir. Periksa pengaturan SMTP/email pengirim.</span></div>}
         </section>
 
         <section className="rep-card">

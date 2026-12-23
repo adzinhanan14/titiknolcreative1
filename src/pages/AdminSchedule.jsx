@@ -29,6 +29,7 @@ import {
   hhmm,
   waLink,
   STATUS_LABEL,
+  startOptions,
   subscribeToTables,
 } from "../lib/api";
 
@@ -121,7 +122,9 @@ export default function AdminSchedule() {
 
   const bookingBySlot = useMemo(() => {
     const map = {};
-    for (const b of bookings) if (b.slot_id && ACTIVE_BOOKING.includes(b.status)) map[b.slot_id] = b;
+    for (const b of bookings) if (b.slot_id && ACTIVE_BOOKING.includes(b.status)) {
+      for (const id of b.slot_ids?.length ? b.slot_ids : [b.slot_id]) map[id] = b; // paket panjang memakai beberapa slot
+    }
     return map;
   }, [bookings]);
 
@@ -649,8 +652,7 @@ export default function AdminSchedule() {
                     disabled={saving}
                   >
                     <option value="">Pilih slot</option>
-                    {slots
-                      .filter((s) => s.status === "available" && s.slot_date >= today)
+                    {startOptions(slots.filter((s) => s.status === "available" && s.slot_date >= today), rescheduleBookingData.package?.duration_minutes)
                       .map((slot) => (
                         <option key={slot.id} value={slot.id}>
                           {fmtDate(slot.slot_date)} - {hhmm(slot.start_time)} - {hhmm(slot.end_time)}

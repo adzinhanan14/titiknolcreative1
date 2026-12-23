@@ -7,7 +7,7 @@ import {
 import {
   fetchAdminBookings, fetchOpenSlots, updateBookingStatus, rescheduleBooking, adminCancelBooking, processRefund,
   markRefundManualDone, rupiah, fmtDate, hhmm, waLink, waPhone, todayJakarta, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL,
-  subscribeToTables,
+  subscribeToTables, startOptions, durationLabel,
 } from '../lib/api';
 
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -15,7 +15,11 @@ const PAY_TYPE = { full: 'Bayar penuh', dp: 'DP 50%', settlement: 'Pelunasan' };
 const PAY_METHOD = { va: 'Virtual Account', qris: 'QRIS', ewallet: 'E-wallet', gopay: 'GoPay', shopeepay: 'ShopeePay', bank_transfer: 'Transfer bank', manual: 'Manual' };
 
 const paidOf = (b) => (b.payments || []).filter((p) => p.status === 'paid').reduce((s, p) => s + Number(p.amount || 0), 0);
-const needsAction = (b) => (b.cancel_requested_at && ['confirmed', 'paid'].includes(b.status)) || (b.payments || []).some((p) => ['requested', 'manual_needed'].includes(p.refund_status));
+const hasRefund = (b) => (b.payments || []).some((p) => ['requested', 'manual_needed'].includes(p.refund_status));
+const isOverdue = (b) => b.status === 'confirmed' && b.settlement_due_at && new Date(b.settlement_due_at) < new Date();
+const isUnfinished = (b) => b.status === 'paid' && b.booking_date < todayJakarta();
+const askedCancel = (b) => b.cancel_requested_at && ['confirmed', 'paid'].includes(b.status);
+const needsAction = (b) => Boolean(askedCancel(b) || hasRefund(b) || isOverdue(b) || isUnfinished(b));
 const daysUntil = (date) => Math.round((new Date(date + 'T00:00:00') - new Date(todayJakarta() + 'T00:00:00')) / 864e5);
 const whenLabel = (b) => {
   const d = daysUntil(b.booking_date);
@@ -133,7 +137,7 @@ export default function AdminBookings() {
         <div className={`sch-stat ${counts.todo ? 'fill' : 'closed'}`}>
           <span className="sch-stat-label"><i />Perlu tindakan</span>
           <b>{counts.todo}</b>
-          <small>{counts.todo ? 'Permintaan batal / refund' : 'Tidak ada yang tertunda'}</small>
+          <small>{counts.todo ? 'Batal, refund, pelunasan, sesi lewat' : 'Tidak ada yang tertunda'}</small>
         </div>
       </div>
 
@@ -272,7 +276,7 @@ function Detail({ b, onClose, reload }) {
   };
   const openSlots = async () => {
     if (slots) { setSlots(null); return; }
-    try { setSlots(await fetchOpenSlots(90)); } catch (e) { setErr(e.message); }
+    try { setSlots(startOptions(await fetchOpenSlots(90), b.package?.duration_minutes)); } catch (e) { setErr(e.message); }
   };
   const wa = waLink(waPhone(b.customer_phone), `Halo ${b.customer_name}, terkait pesanan ${b.booking_code} di Titiknol Creative…`);
 
@@ -286,14 +290,14 @@ function Detail({ b, onClose, reload }) {
 
         {needsAction(b) && (
           <div className="bko-alert"><AlertTriangle size={16} />
-            <span>{b.cancel_requested_at ? `Pelanggan minta batal pada ${dtf(b.cancel_requested_at)}${b.cancel_reason ? ` — "${b.cancel_reason}"` : ''}.` : 'Ada refund yang perlu diproses.'}</span>
+            <span>{askedCancel(b) ? `Pelanggan minta batal pada ${dtf(b.cancel_requested_at)}${b.cancel_reason ? ` — "${b.cancel_reason}"` : ''}.` : hasRefund(b) ? 'Ada refund yang perlu diproses.' : isOverdue(b) ? 'Batas pelunasan sudah lewat. Hubungi pelanggan atau batalkan.' : 'Sesi sudah lewat. Tandai selesai bila sudah berlangsung.'}</span>
           </div>
         )}
 
         {/* Ringkasan cepat */}
         <div className="bko-facts">
           <div><span><CalendarDays size={13} /> Jadwal</span><b>{fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>{hhmm(b.start_time)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small></div>
-          <div><span><Package size={13} /> Paket</span><b>{b.package?.name || '-'}</b><small>{b.payment_scheme === 'dp' ? 'Skema DP 50%' : 'Bayar penuh'}</small></div>
+          <div><span><Package size={13} /> Paket</span><b>{b.package?.name || '-'}</b><small>{b.package?.duration_minutes ? `${durationLabel(b.package.duration_minutes)} · ` : ''}{b.payment_scheme === 'dp' ? 'Skema DP 50%' : 'Bayar penuh'}</small></div>
           <div><span><Receipt size={13} /> Total</span><b>{rupiah(total)}</b><small>Dibayar {rupiah(paid)}</small></div>
           <div><span><Clock size={13} /> Sisa tagihan</span><b className={remaining ? 'warn' : 'ok'}>{remaining ? rupiah(remaining) : 'Lunas'}</b>
             <small>{b.settlement_due_at && b.status === 'confirmed' ? `Lunasi sebelum ${dtf(b.settlement_due_at)}` : b.payment_deadline && b.status === 'pending' ? `Bayar sebelum ${dtf(b.payment_deadline)}` : '\u00a0'}</small></div>

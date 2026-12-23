@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+// Beranda sinematik lama disimpan sebagai HomeCinematic.jsx (tidak dirutekan, lihat README).
 const motionFiles = [
   'src/components/motion/ScrollExpandMedia.jsx',
   'src/components/motion/WordReveal.jsx',
@@ -17,8 +18,8 @@ test('all reusable motion components exist', async () => {
   await Promise.all(motionFiles.map((file) => readFile(file, 'utf8')));
 });
 
-test('Home preserves required section ids and existing booking state', async () => {
-  const source = await readFile('src/pages/Home.jsx', 'utf8');
+test('HomeCinematic preserves required section ids and existing booking state', async () => {
+  const source = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   for (const id of ['home', 'layanan', 'paket', 'studio', 'alur', 'kontak']) {
     assert.match(source, new RegExp(`id=["'{]${id}["'}]`));
   }
@@ -29,13 +30,13 @@ test('Home preserves required section ids and existing booking state', async () 
 });
 
 test('animation configuration is centralized and Lenis is absent', async () => {
-  const source = await readFile('src/pages/Home.jsx', 'utf8');
+  const source = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   assert.match(source, /ANIMATION_CONFIG/);
   assert.doesNotMatch(source, /from ['"]lenis['"]/);
 });
 
 test('hero stays pinned through its full scroll progress', async () => {
-  const home = await readFile('src/pages/Home.jsx', 'utf8');
+  const home = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   const css = await readFile('src/home.css', 'utf8');
   assert.match(home, /hero:\s*\{\s*height:\s*'300svh'/);
   assert.match(home, /target:\s*heroRef/);
@@ -45,7 +46,7 @@ test('hero stays pinned through its full scroll progress', async () => {
 });
 
 test('hero finishes expanding before the title appears without translating the title out of view', async () => {
-  const home = await readFile('src/pages/Home.jsx', 'utf8');
+  const home = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   const media = await readFile('src/components/motion/ScrollExpandMedia.jsx', 'utf8');
   const css = await readFile('src/home.css', 'utf8');
   assert.match(home, /heroWordmarkOpacity\s*=\s*useTransform\(heroProgress,\s*\[0\.82,\s*0\.9\]/);
@@ -56,7 +57,7 @@ test('hero finishes expanding before the title appears without translating the t
 });
 
 test('service labels reveal from a visible list item, not the clipped text span', async () => {
-  const home = await readFile('src/pages/Home.jsx', 'utf8');
+  const home = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   assert.match(home, /<motion\.li[\s\S]*?whileInView[\s\S]*?viewport=\{\{\s*once:\s*true,\s*amount:\s*0\.2\s*\}\}[\s\S]*?<motion\.span/);
   assert.doesNotMatch(home, /<motion\.span[\s\S]*?viewport=\{\{\s*once:\s*true,\s*amount:\s*0\.6\s*\}\}/);
 });
@@ -68,7 +69,7 @@ test('about gallery uses a non-overlapping grid layout on desktop', async () => 
 });
 
 test('studio rail travels only the measured overflow distance', async () => {
-  const home = await readFile('src/pages/Home.jsx', 'utf8');
+  const home = await readFile('src/pages/HomeCinematic.jsx', 'utf8');
   assert.match(home, /studioRailRef/);
   assert.match(home, /new ResizeObserver/);
   assert.match(home, /rail\.scrollWidth\s*-\s*viewport\.clientWidth/);
