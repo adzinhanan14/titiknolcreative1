@@ -86,7 +86,7 @@ export async function fetchOpenSlots(days = 60) {
   return (data || []).filter((s) => new Date(`${s.slot_date}T${s.start_time}+07:00`).getTime() > minStart);
 }
 
-export async function createBooking({ packageId, slotId, location, notes, scheme }) {
+export async function createBooking({ packageId, slotId, startTime, location, notes, scheme }) {
   need();
   const { data, error } = await supabase.rpc("create_booking", {
     p_package_id: packageId,
@@ -94,6 +94,7 @@ export async function createBooking({ packageId, slotId, location, notes, scheme
     p_location: location || null,
     p_notes: notes || null,
     p_scheme: scheme,
+    p_start_time: startTime,
   });
   if (error) throw error;
   return data;
@@ -424,11 +425,12 @@ export async function deleteScheduleSlot(id) {
   return true;
 }
 
-export async function rescheduleBooking(bookingId, newSlotId) {
+export async function rescheduleBooking(bookingId, newSlotId, startTime) {
   need();
   const { data, error } = await supabase.rpc("reschedule_booking", {
     p_booking_id: bookingId,
     p_new_slot_id: newSlotId,
+    p_start_time: startTime,
   });
   if (error) throw error;
   return data;

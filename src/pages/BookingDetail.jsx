@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Loader2, FileText, MessageCircle, AlertTriangle } from 'lucide-react';
-import { fetchBooking, cancelBooking, requestCancellation, rupiah, hhmm, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED, durationLabel, friendlyError, isPastSession } from '../lib/api';
+import { fetchBooking, cancelBooking, requestCancellation, rupiah, fmtDate, todayJakarta, waLink, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL, PAYMENT_ENABLED, durationLabel, friendlyError, isPastSession, sessionTime } from '../lib/api';
 import { startPayment, syncPayment } from '../lib/payment';
 import { useSettings } from '../lib/useSettings';
 
@@ -177,7 +177,7 @@ export default function BookingDetail() {
 
       <dl className="bk-dl">
         <dt>Paket</dt><dd>{b.package?.name || 'Sesi foto'}{b.package?.duration_minutes ? ` · ${durationLabel(b.package.duration_minutes)}` : ''}</dd>
-        <dt>Jadwal</dt><dd>{fmtDate(b.booking_date)}, {hhmm(b.start_time)} WIB</dd>
+        <dt>Jadwal</dt><dd>{fmtDate(b.booking_date)}, {sessionTime(b)} WIB</dd>
         {b.location && (<><dt>Lokasi</dt><dd>{b.location}</dd></>)}
         {b.notes && (<><dt>Catatan</dt><dd>{b.notes}</dd></>)}
         <dt>Total</dt><dd>{rupiah(total)}</dd>

@@ -24,24 +24,48 @@ export const friendlyError = (e) => {
 
 const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
 const fromMin = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}:00`;
-/**
- * Jam mulai yang bisa dipilih untuk paket berdurasi `minutes`: paket panjang butuh beberapa slot kosong
- * yang bersambung (aturan yang sama dengan claim_slots di server). `slots` = slot kosong saja.
- */
-export function startOptions(slots, minutes) {
-  const need = Number(minutes) || 0;
-  const at = new Map(slots.map((s) => [`${s.slot_date}|${hhmm(s.start_time)}`, s]));
-  return slots.flatMap((first) => {
-    let last = first, got = toMin(first.end_time) - toMin(first.start_time), count = 1;
-    while (got < need) {
-      last = at.get(`${last.slot_date}|${hhmm(last.end_time)}`);
-      if (!last) return [];
-      got += toMin(last.end_time) - toMin(last.start_time);
-      count += 1;
-    }
-    return [{ ...first, end_time: count === 1 ? first.end_time : fromMin(toMin(first.start_time) + need) }];
+// Slot kosong satu tanggal, digabung menjadi rangkaian yang bersambung tanpa jeda.
+const chains = (slots, date) =>
+  slots.filter((s) => s.slot_date === date).sort((x, y) => toMin(x.start_time) - toMin(y.start_time)).reduce((out, s) => {
+    const last = out.at(-1);
+    if (last && toMin(last.at(-1).end_time) === toMin(s.start_time)) last.push(s); else out.push([s]);
+    return out;
+  }, []);
+// Paket tanpa durasi memakai satu slot penuh.
+const needOf = (slot, minutes) => Number(minutes) || toMin(slot.end_time) - toMin(slot.start_time);
+
+/** Rentang jam mulai yang muat pada tanggal itu, mis. [{ from: "08:00", to: "12:00" }]. `slots` = slot kosong saja. */
+export const startRanges = (slots, date, minutes) =>
+  chains(slots, date).flatMap((c) => {
+    const from = toMin(c[0].start_time), to = toMin(c.at(-1).end_time) - needOf(c[0], minutes);
+    return to >= from ? [{ from: hhmm(fromMin(from)), to: hhmm(fromMin(to)) }] : [];
   });
-}
+
+/**
+ * Cocokkan jam mulai bebas dengan slot kosong (aturan yang sama dengan claim_slots di server).
+ * Hasil: slot yang memuat jam mulai, dengan start_time/end_time sesi sebenarnya; null bila tidak muat.
+ */
+export const fitStart = (slots, date, time, minutes) => {
+  if (!time) return null;
+  const t = toMin(time);
+  for (const c of chains(slots, date)) {
+    const slot = c.find((s) => toMin(s.start_time) <= t && t < toMin(s.end_time));
+    if (!slot) continue;
+    const end = t + needOf(slot, minutes);
+    return end <= toMin(c.at(-1).end_time) ? { ...slot, start_time: fromMin(t), end_time: fromMin(end) } : null;
+  }
+  return null;
+};
+
+/** Pilihan cepat: jam mulai tepat di awal slot yang muat untuk paket. */
+export const startOptions = (slots, minutes) => slots.map((s) => fitStart(slots, s.slot_date, s.start_time, minutes)).filter(Boolean);
+
+// "09:30 – 17:30" bila durasi paket diketahui, selain itu jam mulai saja.
+export const sessionTime = (b) => {
+  const d = Number(b.package?.duration_minutes) || 0;
+  return d ? `${hhmm(b.start_time)} – ${hhmm(fromMin(toMin(b.start_time) + d))}` : hhmm(b.start_time);
+};
+
 // Sesi dianggap lewat setelah jam selesainya (WIB). Tanpa durasi dipakai 2 jam.
 export const isPastSession = (b) =>
   new Date(`${b.booking_date}T${b.start_time}+07:00`).getTime() + (Number(b.package?.duration_minutes) || 120) * 60000 < Date.now();

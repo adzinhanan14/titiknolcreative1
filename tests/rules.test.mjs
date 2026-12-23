@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { durationLabel, friendlyError, isPastSession, isValidPhone, startOptions } from '../src/lib/rules.js';
+import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, startOptions, startRanges } from '../src/lib/rules.js';
 
 const day = (times, date = '2027-01-05') => times.map((h) => ({ id: `${date}-${h}`, slot_date: date, start_time: `${String(h).padStart(2, '0')}:00:00`, end_time: `${String(h + 2).padStart(2, '0')}:00:00` }));
 const starts = (list) => list.map((s) => s.start_time.slice(0, 5));
 
-test('paket pendek memakai satu slot apa adanya', () => {
+test('paket pendek memakai satu slot dan selesai sesuai durasinya', () => {
   const slots = day([8, 10]);
-  assert.deepEqual(startOptions(slots, 60), slots);
+  assert.deepEqual(startOptions(slots, 60).map((s) => s.end_time), ['09:00:00', '11:00:00']);
   assert.deepEqual(startOptions(slots, null), slots);
 });
 test('paket 8 jam butuh empat slot bersambung', () => {
@@ -21,6 +21,23 @@ test('jam yang terisi di tengah dan pergantian hari memutus rangkaian', () => {
 });
 test('paket 3 jam memakai dua slot dan menampilkan jam selesai sebenarnya', () => {
   assert.equal(startOptions(day([8, 10]), 180)[0].end_time, '11:00:00');
+});
+test('jam mulai bebas: rentang mengikuti durasi dan slot yang terisi', () => {
+  assert.deepEqual(startRanges(day([8, 10, 12, 14, 16, 18]), '2027-01-05', 480), [{ from: '08:00', to: '12:00' }]);
+  assert.deepEqual(startRanges(day([8, 12, 14]), '2027-01-05', 120), [{ from: '08:00', to: '08:00' }, { from: '12:00', to: '14:00' }]);
+  assert.deepEqual(startRanges(day([18]), '2027-01-05', 240), []);
+});
+test('jam mulai bebas: memakai slot yang memuat jam itu', () => {
+  const all = day([8, 10, 12, 14, 16, 18]);
+  const f = fitStart(all, '2027-01-05', '09:30', 480);
+  assert.deepEqual([f.id, f.start_time, f.end_time], ['2027-01-05-8', '09:30:00', '17:30:00']);
+  assert.equal(fitStart(all, '2027-01-05', '10:00', 120).id, '2027-01-05-10');
+  for (const t of ['12:05', '07:55', '20:00', '']) assert.equal(fitStart(all, '2027-01-05', t, 480), null, t);
+  assert.equal(fitStart(day([8, 12]), '2027-01-05', '09:30', 120), null);
+});
+test('jam sesi untuk admin', () => {
+  assert.equal(sessionTime({ start_time: '09:30:00', package: { duration_minutes: 480 } }), '09:30 – 17:30');
+  assert.equal(sessionTime({ start_time: '09:30:00' }), '09:30');
 });
 test('nomor WhatsApp', () => {
   for (const ok of ['081234567890', '+62 812-3456-7890', '81234567890']) assert.ok(isValidPhone(ok), ok);

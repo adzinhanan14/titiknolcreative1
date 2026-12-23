@@ -17,6 +17,7 @@ import {
   Clock,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import StartTime from "../components/StartTime";
 import {
   fetchScheduleSlots,
   createScheduleSlots,
@@ -30,6 +31,8 @@ import {
   waLink,
   STATUS_LABEL,
   startOptions,
+  fitStart,
+  sessionTime,
   subscribeToTables,
 } from "../lib/api";
 
@@ -69,6 +72,7 @@ export default function AdminSchedule() {
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [rescheduleBookingData, setRescheduleBookingData] = useState(null);
   const [newSlotId, setNewSlotId] = useState("");
+  const [newTime, setNewTime] = useState("");
   const [generateForm, setGenerateForm] = useState({
     from: "",
     to: "",
@@ -217,13 +221,18 @@ export default function AdminSchedule() {
     setRescheduleBookingData(null);
   };
 
+  const openSlots = slots.filter((s) => s.status === "available" && s.slot_date >= today);
+  const newDate = openSlots.find((s) => s.id === newSlotId)?.slot_date;
+  const newMinutes = rescheduleBookingData?.package?.duration_minutes;
+  const newFit = fitStart(openSlots, newDate, newTime, newMinutes);
+
   const handleReschedule = async (e) => {
     e.preventDefault();
     if (!rescheduleBookingData) return;
     setSaving(true);
     setError("");
     try {
-      await rescheduleBooking(rescheduleBookingData.id, newSlotId);
+      await rescheduleBooking(rescheduleBookingData.id, newFit.id, newTime);
       closeReschedule();
       setNotice("Jadwal pesanan berhasil dipindah.");
       await reload();
@@ -466,6 +475,7 @@ export default function AdminSchedule() {
                             <span className={`status-badge status-${booking.status}`}>{STATUS_LABEL[booking.status] || booking.status}</span>
                           </div>
                           <dl>
+                            <dt>Sesi</dt><dd>{sessionTime(booking)} WIB</dd>
                             <dt>Kode</dt><dd>{booking.booking_code}</dd>
                             <dt><Package size={12} /> Paket</dt><dd>{booking.package?.name || "-"} · {rupiah(booking.total_price)}</dd>
                             <dt>Bayar</dt><dd>{PAY_LABEL[booking.payment_status] || booking.payment_status || "-"}{booking.payment_scheme === "dp" ? " · skema DP 50%" : ""}</dd>
@@ -639,20 +649,20 @@ export default function AdminSchedule() {
                 </div>
                 <div className="form-group">
                   <label>Jadwal Saat Ini</label>
-                  <p>{fmtDate(rescheduleBookingData.booking_date)}, {hhmm(rescheduleBookingData.start_time)}</p>
+                  <p>{fmtDate(rescheduleBookingData.booking_date)}, {sessionTime(rescheduleBookingData)}</p>
                 </div>
                 <div className="form-group">
                   <label htmlFor="new_slot">Pilih Slot Baru *</label>
                   <select
                     id="new_slot"
                     value={newSlotId}
-                    onChange={(e) => setNewSlotId(e.target.value)}
+                    onChange={(e) => { setNewSlotId(e.target.value); setNewTime(hhmm(openSlots.find((s) => s.id === e.target.value)?.start_time)); }}
                     className="form-input"
                     required
                     disabled={saving}
                   >
                     <option value="">Pilih slot</option>
-                    {startOptions(slots.filter((s) => s.status === "available" && s.slot_date >= today), rescheduleBookingData.package?.duration_minutes)
+                    {startOptions(openSlots, newMinutes)
                       .map((slot) => (
                         <option key={slot.id} value={slot.id}>
                           {fmtDate(slot.slot_date)} - {hhmm(slot.start_time)} - {hhmm(slot.end_time)}
@@ -660,12 +670,18 @@ export default function AdminSchedule() {
                       ))}
                   </select>
                 </div>
+                {newSlotId && (
+                  <div className="form-group">
+                    <label>Jam mulai</label>
+                    <StartTime slots={openSlots} date={newDate} minutes={newMinutes} value={newTime} onChange={setNewTime} disabled={saving} />
+                  </div>
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn-secondary" onClick={closeReschedule} disabled={saving}>
                   Batal
                 </button>
-                <button type="submit" className="btn-primary" disabled={saving || !newSlotId}>
+                <button type="submit" className="btn-primary" disabled={saving || !newFit}>
                   {saving ? (
                     <>
                       <Loader2 size={18} className="spinner" />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import StartTime from '../components/StartTime';
 import {
   Loader2, X, MessageCircle, Search, ChevronRight, CalendarDays, Clock, Package, MapPin, Mail, Phone,
   StickyNote, AlertTriangle, CheckCircle2, CalendarClock, Ban, Receipt, Inbox,
@@ -7,7 +8,7 @@ import {
 import {
   fetchAdminBookings, fetchOpenSlots, updateBookingStatus, rescheduleBooking, adminCancelBooking, processRefund,
   markRefundManualDone, rupiah, fmtDate, hhmm, waLink, waPhone, todayJakarta, STATUS_LABEL, PAYMENT_STATUS_LABEL, REFUND_LABEL,
-  subscribeToTables, startOptions, durationLabel,
+  subscribeToTables, startOptions, fitStart, sessionTime, durationLabel,
 } from '../lib/api';
 
 const dtf = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -207,7 +208,7 @@ export default function AdminBookings() {
                     <td>{b.customer_name}<small>{b.customer_phone}</small></td>
                     <td>
                       {fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-                      <small>{hhmm(b.start_time)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small>
+                      <small>{sessionTime(b)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small>
                     </td>
                     <td className="bko-pay-cell">
                       <span className="bko-money">{rupiah(paid)} <em>/ {rupiah(total)}</em></span>
@@ -260,6 +261,7 @@ function Detail({ b, onClose, reload }) {
   const [err, setErr] = useState('');
   const [slots, setSlots] = useState(null);
   const [slotId, setSlotId] = useState('');
+  const [time, setTime] = useState('');
   const [reason, setReason] = useState(b.cancel_reason || '');
   const [pct, setPct] = useState('auto');
   const [showCancel, setShowCancel] = useState(false);
@@ -276,8 +278,10 @@ function Detail({ b, onClose, reload }) {
   };
   const openSlots = async () => {
     if (slots) { setSlots(null); return; }
-    try { setSlots(startOptions(await fetchOpenSlots(90), b.package?.duration_minutes)); } catch (e) { setErr(e.message); }
+    try { setSlots(await fetchOpenSlots(90)); } catch (e) { setErr(e.message); }
   };
+  const newDate = slots?.find((s) => s.id === slotId)?.slot_date;
+  const fit = slots && fitStart(slots, newDate, time, b.package?.duration_minutes);
   const wa = waLink(waPhone(b.customer_phone), `Halo ${b.customer_name}, terkait pesanan ${b.booking_code} di Titiknol Creative…`);
 
   return (
@@ -296,7 +300,7 @@ function Detail({ b, onClose, reload }) {
 
         {/* Ringkasan cepat */}
         <div className="bko-facts">
-          <div><span><CalendarDays size={13} /> Jadwal</span><b>{fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>{hhmm(b.start_time)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small></div>
+          <div><span><CalendarDays size={13} /> Jadwal</span><b>{fmtDate(b.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>{sessionTime(b)} WIB · <span className={`bko-when ${when.cls}`}>{when.text}</span></small></div>
           <div><span><Package size={13} /> Paket</span><b>{b.package?.name || '-'}</b><small>{b.package?.duration_minutes ? `${durationLabel(b.package.duration_minutes)} · ` : ''}{b.payment_scheme === 'dp' ? 'Skema DP 50%' : 'Bayar penuh'}</small></div>
           <div><span><Receipt size={13} /> Total</span><b>{rupiah(total)}</b><small>Dibayar {rupiah(paid)}</small></div>
           <div><span><Clock size={13} /> Sisa tagihan</span><b className={remaining ? 'warn' : 'ok'}>{remaining ? rupiah(remaining) : 'Lunas'}</b>
@@ -361,11 +365,12 @@ function Detail({ b, onClose, reload }) {
 
         {slots && (
           <div className="adm-sub">
-            <select className="adm-input" value={slotId} onChange={(e) => setSlotId(e.target.value)}>
+            <select className="adm-input" aria-label="Jadwal baru" value={slotId} onChange={(e) => { setSlotId(e.target.value); setTime(hhmm(slots.find((s) => s.id === e.target.value)?.start_time)); }}>
               <option value="">Pilih slot kosong…</option>
-              {slots.map((s) => <option key={s.id} value={s.id}>{fmtDate(s.slot_date, { weekday: 'short', day: 'numeric', month: 'short' })} · {hhmm(s.start_time)}–{hhmm(s.end_time)}</option>)}
+              {startOptions(slots, b.package?.duration_minutes).map((s) => <option key={s.id} value={s.id}>{fmtDate(s.slot_date, { weekday: 'short', day: 'numeric', month: 'short' })} · {hhmm(s.start_time)}–{hhmm(s.end_time)}</option>)}
             </select>
-            <button className="btn-primary" disabled={!slotId || busy} onClick={() => run(() => rescheduleBooking(b.id, slotId), 'Jadwal dipindah. Pelanggan dikabari lewat email.')}>Pindahkan</button>
+            {slotId && <StartTime slots={slots} date={newDate} minutes={b.package?.duration_minutes} value={time} onChange={setTime} disabled={busy} />}
+            <button className="btn-primary" disabled={!fit || busy} onClick={() => run(() => rescheduleBooking(b.id, fit.id, time), 'Jadwal dipindah. Pelanggan dikabari lewat email.')}>Pindahkan</button>
           </div>
         )}
 

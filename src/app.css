@@ -53,7 +53,7 @@
 .adm-panel h2{margin:0 36px 16px 0;font-size:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.adm-panel h3{font-size:14px;margin:22px 0 10px;color:var(--c-accent-soft)}
 .adm-x{position:absolute;top:16px;right:16px;background:none;border:0;color:var(--c-stone);cursor:pointer}
 .adm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;align-items:center}
-.adm-sub{display:flex;gap:10px;margin-top:14px;align-items:center}.adm-sub.col{flex-direction:column;align-items:stretch}.adm-sub select{flex:1}
+.adm-sub{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}.adm-sub.col{flex-direction:column;align-items:stretch}.adm-sub select{flex:1}
 .adm-link{display:inline-flex;gap:4px;align-items:center;color:var(--c-accent-soft);margin-left:8px;font-size:12px}
 .adm-tabs{display:flex;gap:8px;flex-wrap:wrap}.adm-tabs button{padding:9px 16px;border:1px solid var(--c-line-2);border-radius:99px;background:none;color:var(--c-bone);font-size:13px;cursor:pointer}.adm-tabs button.on{background:var(--c-accent-soft);border-color:var(--c-accent-soft);color:var(--c-ink-2);font-weight:600}
 .adm-form{display:grid;gap:4px;max-width:620px;border:1px solid var(--c-line);border-radius:12px;padding:20px;background:var(--c-ink-2)}

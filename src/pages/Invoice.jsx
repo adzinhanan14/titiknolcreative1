@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { fetchBooking, friendlyError, rupiah, hhmm, fmtDate } from '../lib/api';
+import { fetchBooking, friendlyError, rupiah, sessionTime, fmtDate } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 
 export default function Invoice() {
@@ -39,7 +39,7 @@ export default function Invoice() {
         <table className="inv-table">
           <thead><tr><th>Deskripsi</th><th className="r">Jumlah</th></tr></thead>
           <tbody>
-            <tr><td>{b.package?.name || 'Sesi foto'} — {fmtDate(b.booking_date, { day: 'numeric', month: 'long', year: 'numeric' })}, {hhmm(b.start_time)} WIB{b.location ? ` (${b.location})` : ''}</td><td className="r">{rupiah(total)}</td></tr>
+            <tr><td>{b.package?.name || 'Sesi foto'} — {fmtDate(b.booking_date, { day: 'numeric', month: 'long', year: 'numeric' })}, {sessionTime(b)} WIB{b.location ? ` (${b.location})` : ''}</td><td className="r">{rupiah(total)}</td></tr>
           </tbody>
         </table>
         <h3>Pembayaran</h3>

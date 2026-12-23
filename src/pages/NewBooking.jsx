@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { splitList } from '../lib/format';
-import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate, startOptions, durationLabel, isValidPhone, PHONE_HINT, friendlyError } from '../lib/api';
+import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate, startOptions, fitStart, durationLabel, isValidPhone, PHONE_HINT, friendlyError } from '../lib/api';
+import StartTime from '../components/StartTime';
 
 export default function NewBooking() {
   const { user, profile } = useAuth();
@@ -17,7 +18,7 @@ export default function NewBooking() {
   const [loadError, setLoadError] = useState('');
   const [pkgId, setPkgId] = useState(params.get('package') || '');
   const [date, setDate] = useState('');
-  const [slotId, setSlotId] = useState('');
+  const [time, setTime] = useState(''); // jam mulai "HH:MM", bebas selama muat
   const [scheme, setScheme] = useState('dp');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
@@ -48,18 +49,19 @@ export default function NewBooking() {
     return m;
   }, [options]);
 
-  // Paket diganti → slot yang dipilih bisa jadi tidak muat lagi
+  const picked = useMemo(() => fitStart(slots, date, time, needMinutes), [slots, date, time, needMinutes]);
+
+  // Paket diganti → jam yang dipilih bisa jadi tidak muat lagi
   useEffect(() => {
-    if (date && !days.has(date)) { setDate(''); setSlotId(''); }
-    else if (slotId && !(days.get(date) || []).some((s) => s.id === slotId)) setSlotId('');
+    if (date && !days.has(date)) { setDate(''); setTime(''); }
+    else if (time && !picked) setTime('');
   }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shownPkgs = svcId ? packagesForService(packages, svcId) : packages;
   const total = pkg ? Number(pkg.price) : 0;
   const pay = scheme === 'dp' ? total / 2 : total;
   const needPhone = !isValidPhone(profile?.phone);
-  const picked = options.find((s) => s.id === slotId);
-  const ready = pkg && (!services.length || svcId) && slotId && (!needPhone || isValidPhone(phone));
+  const ready = pkg && (!services.length || svcId) && picked && (!needPhone || isValidPhone(phone));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -68,13 +70,13 @@ export default function NewBooking() {
     setError('');
     try {
       if (needPhone) await savePhone(user.id, phone.trim());
-      const b = await createBooking({ packageId: pkgId, slotId, location, notes, scheme });
+      const b = await createBooking({ packageId: pkgId, slotId: picked.id, startTime: time, location, notes, scheme });
       nav(`/booking/${b.id}?pay=1`, { replace: true }); // langsung buka pembayaran
     } catch (err) {
       setError(friendlyError(err));
       // slot mungkin baru saja diambil orang lain: muat ulang kalender
       fetchOpenSlots().then(setSlots).catch(() => {});
-      setSlotId('');
+      setTime('');
     } finally {
       setBusy(false);
     }
@@ -120,38 +122,48 @@ export default function NewBooking() {
             <>
               <div className="bk-chips" role="group" aria-label="Tanggal">
                 {[...days.keys()].map((d) => (
-                  <button type="button" key={d} className={`bk-chip ${date === d ? 'on' : ''}`} onClick={() => { setDate(d); setSlotId(''); }}>
+                  <button type="button" key={d} className={`bk-chip ${date === d ? 'on' : ''}`} onClick={() => { setDate(d); setTime(''); }}>
                     {fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}
                   </button>
                 ))}
               </div>
               {date && (
-                <div className="bk-chips" role="group" aria-label="Jam">
-                  {days.get(date).map((s) => (
-                    <button type="button" key={s.id} className={`bk-chip ${slotId === s.id ? 'on' : ''}`} onClick={() => setSlotId(s.id)}>
-                      {hhmm(s.start_time)} – {hhmm(s.end_time)}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <h3 className="bk-sub">Pilihan jam cepat</h3>
+                  <div className="bk-chips" role="group" aria-label="Pilihan jam cepat">
+                    {days.get(date)?.map((s) => (
+                      <button type="button" key={s.id} className={`bk-chip ${time === hhmm(s.start_time) ? 'on' : ''}`} onClick={() => setTime(hhmm(s.start_time))}>
+                        {hhmm(s.start_time)} – {hhmm(s.end_time)}
+                      </button>
+                    ))}
+                  </div>
+                  <h3 className="bk-sub">Atau tentukan jam mulai sendiri</h3>
+                  <StartTime slots={slots} date={date} minutes={needMinutes} value={time} onChange={setTime} />
+                  {picked && <p className="bk-muted">Sesi kamu: <b>{hhmm(picked.start_time)} – {hhmm(picked.end_time)} WIB</b>{needMinutes ? ` (${durationLabel(needMinutes)})` : ''}</p>}
+                </>
               )}
             </>
           )}
         </section>
 
         <section className="bk-block">
-          <h2>3. Detail dan pembayaran</h2>
+          <h2>3. Detail acara dan lokasi</h2>
           {needPhone && (
             <label className="bk-field">Nomor telepon / WhatsApp
               <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="08xxxxxxxxxx" required aria-invalid={Boolean(phone.trim()) && !isValidPhone(phone)} />
               {phone.trim() && !isValidPhone(phone) && <small>Nomor belum valid. {PHONE_HINT}</small>}
             </label>
           )}
-          <label className="bk-field">Lokasi pemotretan
+          <label className="bk-field">Lokasi acara / pemotretan
             <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Studio, atau alamat lokasi lain" />
           </label>
           <label className="bk-field">Catatan
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Konsep, jumlah orang, permintaan khusus" />
           </label>
+        </section>
+
+        <section className="bk-block">
+          <h2>4. Pembayaran</h2>
           <div className="bk-chips" role="radiogroup" aria-label="Skema pembayaran">
             <button type="button" role="radio" aria-checked={scheme === 'dp'} className={`bk-chip ${scheme === 'dp' ? 'on' : ''}`} onClick={() => setScheme('dp')}>DP 50%</button>
             <button type="button" role="radio" aria-checked={scheme === 'full'} className={`bk-chip ${scheme === 'full' ? 'on' : ''}`} onClick={() => setScheme('full')}>Bayar lunas</button>
@@ -160,7 +172,7 @@ export default function NewBooking() {
 
         <aside className="bk-sum" aria-live="polite">
           <div><span>Paket</span><b>{pkg ? pkg.name : '-'}</b></div>
-          <div><span>Jadwal</span><b>{slotId ? `${fmtDate(date, { day: 'numeric', month: 'short' })}, ${hhmm(picked?.start_time)}–${hhmm(picked?.end_time)}` : '-'}</b></div>
+          <div><span>Jadwal</span><b>{picked ? `${fmtDate(date, { day: 'numeric', month: 'short' })}, ${hhmm(picked.start_time)}–${hhmm(picked.end_time)}` : '-'}</b></div>
           <div><span>Total</span><b>{pkg ? rupiah(total) : '-'}</b></div>
           <div><span>{scheme === 'dp' ? 'Bayar sekarang (DP)' : 'Bayar sekarang'}</span><b>{pkg ? rupiah(pay) : '-'}</b></div>
           {scheme === 'dp' && pkg && <div><span>Sisa sebelum hari sesi</span><b>{rupiah(total - pay)}</b></div>}
