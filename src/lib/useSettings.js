@@ -3,7 +3,8 @@ import { fetchSettings, subscribeToTables } from './api';
 
 const DEFAULTS = {
   studio_name: 'Titiknol Creative', wa_number: '', studio_email: '', studio_address: '',
-  open_hours: '', instagram_url: '', tiktok_url: '', youtube_url: '', refund_full_days: '3', settlement_due_days: '1',
+  open_hours: '', instagram_url: '', instagram_studio_url: 'https://www.instagram.com/titiknol.studio/',
+  maps_query: 'TitiknoL CreativE Studio, Jl. Wonocatur No.11, Banguntapan, Bantul', slot_capacity: '4', tiktok_url: '', youtube_url: '', refund_full_days: '3', settlement_due_days: '1',
 };
 let cache = null;
 let inflight = null;

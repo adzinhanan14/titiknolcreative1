@@ -6,25 +6,24 @@ import {
 import {
   adminList, adminUpsert, adminRemove, adminSettings, saveSettings, uploadPortfolioImage, discardUpload, subscribeToTables,
 } from '../lib/api';
+import { LANDING_SLOTS, LANDING_SECTIONS, slotRow } from '../lib/landingPhotos';
 
-const SECTION_LABEL = { hero: 'Hero beranda', studio: 'Sudut studio' };
-const HERO_SLOTS = ['Layar pembuka', 'Latar “Cara kami”', '“Biasa berakhir di sini”', 'Latar “Paket tersedia”'];
-const FALLBACK_HERO = ['/landing/hero.jpg', '/landing/still-05.jpg', '/landing/still-01.jpg', '/landing/still-08.jpg'];
+const SECTION_LABEL = { ...Object.fromEntries(LANDING_SECTIONS), studio: 'Sudut studio' };
+const slotOf = (r) => LANDING_SLOTS.find((s) => s.section === r.section && s.sort_order === Number(r.sort_order));
 
-// Peta gambar beranda: Hero beranda urutan 1–4 mengisi HERO_SLOTS. Portofolio terbit mengisi kolase (8 foto),
-// chapter 01–03, kalimat besar, dan "Karya sebelumnya". Foto layanan & paket diatur di menu Layanan.
+// Posisi foto beranda ada di lib/landingPhotos.js. Foto layanan & paket diatur di menu Layanan.
 const TABS = {
   site_images: {
-    label: 'Gambar landing', icon: ImageIcon, image: true, noun: 'gambar',
-    title: (r) => r.title || '(tanpa judul)', sub: (r) => SECTION_LABEL[r.section] || r.section,
-    note: 'Gambar “Hero beranda” dipakai berurutan menurut Urutan untuk 4 bagian beranda di bawah. Bila belum diisi, beranda memakai gambar bawaan. “Sudut studio” tampil di halaman Tentang.',
-    fields: [['image_url', 'Foto', 'image'], ['section', 'Letak gambar', 'select', [['hero', 'Hero beranda'], ['studio', 'Sudut studio (halaman Tentang)']]], ['title', 'Judul', 'text'], ['description', 'Deskripsi singkat', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Tampilkan di situs', 'check']],
-    blank: { section: 'hero', title: '', description: '', image_url: '', sort_order: 0, is_published: true },
+    label: 'Foto beranda', icon: ImageIcon, image: true, noun: 'gambar',
+    title: (r) => r.title || '(tanpa judul)', sub: (r) => slotOf(r)?.label || `${SECTION_LABEL[r.section] || r.section}${r.section === 'studio' ? '' : ' · tidak dipakai'}`,
+    note: 'Semua foto yang sedang tampil di beranda ada di bawah. Klik salah satu untuk menggantinya. Menghapus foto pengganti mengembalikan foto bawaan. Foto layanan dan paket diganti di menu Layanan.',
+    fields: [['image_url', 'Foto', 'image'], ['section', 'Letak gambar', 'select', [...LANDING_SECTIONS, ['studio', 'Sudut studio (halaman Tentang)']]], ['title', 'Judul', 'text'], ['description', 'Deskripsi singkat', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_published', 'Tampilkan di situs', 'check']],
+    blank: { section: 'studio', title: '', description: '', image_url: '', sort_order: 0, is_published: true },
   },
   portfolio_items: {
     label: 'Portofolio', icon: Images, image: true, noun: 'foto',
     title: (r) => r.title, sub: (r) => r.category,
-    note: 'Foto yang terbit mengisi beranda: 8 foto pertama untuk kolase, berikutnya untuk chapter 01–03 dan kalimat besar, dan foto pertama tampil besar di “Karya sebelumnya”. Foto berbintang (prioritas) didahulukan. Foto layanan dan paket diatur di menu Layanan.',
+    note: 'Foto yang terbit tampil di lorong galeri beranda dan halaman Portofolio. Foto berbintang (prioritas) didahulukan.',
     fields: [['image_url', 'Foto', 'image'], ['title', 'Judul', 'text'], ['category', 'Kategori (mis. Prewedding)', 'text'], ['description', 'Deskripsi', 'textarea'], ['sort_order', 'Urutan', 'number'], ['is_featured', 'Prioritaskan di beranda', 'check'], ['is_published', 'Terbit', 'check']],
     blank: { title: '', category: '', image_url: '', description: '', sort_order: 0, is_featured: false, is_published: true },
   },
@@ -43,6 +42,7 @@ const SETTING_GROUPS = [
     ['studio_name', 'Nama studio', 'text'],
     ['open_hours', 'Jam operasional', 'text', 'Senin–Sabtu, 09.00–17.00 WIB'],
     ['studio_address', 'Alamat', 'textarea'],
+    ['maps_query', 'Lokasi di Google Maps', 'text', 'Nama studio, jalan, kota', 'Nama tempat atau alamat persis seperti di Google Maps. Dipakai peta di footer dan halaman Kontak.'],
   ]],
   ['Kontak', [
     ['wa_number', 'Nomor WhatsApp', 'tel', '6281234567890', 'Format 62…, tanpa + atau 0 di depan. Dipakai semua tombol WhatsApp di situs.'],
@@ -51,7 +51,8 @@ const SETTING_GROUPS = [
     ['admin_notify_wa', 'WhatsApp notifikasi admin', 'tel', '6281234567890', 'Menerima notifikasi WA otomatis (pesanan, pembayaran, pembatalan). Kosong = pakai Nomor WhatsApp studio.'],
   ]],
   ['Media sosial', [
-    ['instagram_url', 'Instagram', 'url', 'https://instagram.com/…'],
+    ['instagram_url', 'Instagram utama', 'url', 'https://instagram.com/…'],
+    ['instagram_studio_url', 'Instagram studio', 'url', 'https://instagram.com/…'],
     ['tiktok_url', 'TikTok', 'url', 'https://tiktok.com/@…'],
     ['youtube_url', 'YouTube', 'url', 'https://youtube.com/@…'],
   ]],
@@ -95,7 +96,7 @@ export default function AdminContent() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`sch-stat cnt-stat ${tab === k ? 'on' : ''} ${k === 'site_images' ? 'total' : k === 'portfolio_items' ? 'available' : 'booked'}`} onClick={() => setTab(k)}>
             <span className="sch-stat-label"><t.icon size={13} />{t.label}</span>
             <b>{c(k)}</b>
-            <small>{counts[k] ? `${c(k, 1)} tampil di situs` : 'Memuat…'}</small>
+            <small>{counts[k] ? (k === 'site_images' ? `foto pengganti, ${c(k, 1)} tampil` : `${c(k, 1)} tampil di situs`) : 'Memuat…'}</small>
           </button>
         ))}
         <button type="button" role="tab" aria-selected={tab === 'settings'} className={`sch-stat cnt-stat ${tab === 'settings' ? 'on' : ''} ${missing ? 'fill' : 'held'}`} onClick={() => setTab('settings')}>
@@ -136,6 +137,13 @@ function Crud({ table, cfg }) {
     const blank = { ...cfg.blank };
     blank.sort_order = nextOrder(table === 'site_images' ? blank.section : null);
     setForm(blank);
+    setErr('');
+  };
+  // Klik satu posisi beranda: ubah barisnya, atau siapkan baris baru untuk posisi itu.
+  const openSlot = (slot) => {
+    const row = rows.find((r) => r.section === slot.section && Number(r.sort_order) === slot.sort_order);
+    fresh.current = [];
+    setForm(row ? { ...row, is_published: true } : { ...cfg.blank, section: slot.section, sort_order: slot.sort_order, title: slot.label });
     setErr('');
   };
   const openEdit = (r) => { fresh.current = []; setForm({ ...r }); setErr(''); };
@@ -189,26 +197,31 @@ function Crud({ table, cfg }) {
 
   if (!rows) return <div className="loading-screen"><Loader2 size={28} className="spinner" /></div>;
 
-  const heroLive = rows.filter((r) => r.section === 'hero' && r.is_published);
   const filters = [['', 'Semua', rows.length], ['live', 'Tampil', rows.filter((r) => r.is_published).length], ['draft', 'Draf', rows.filter((r) => !r.is_published).length]];
-  if (table === 'site_images') filters.push(['hero', 'Hero beranda', rows.filter((r) => r.section === 'hero').length], ['studio', 'Sudut studio', rows.filter((r) => r.section === 'studio').length]);
+  if (table === 'site_images') filters.push(...Object.entries(SECTION_LABEL).map(([k, label]) => [k, label, rows.filter((r) => r.section === k).length]));
 
   return (
     <>
       <div className="cnt-note"><Info size={15} /><p>{cfg.note}</p></div>
 
       {table === 'site_images' && (
-        <div className="cnt-hero-map">
-          {HERO_SLOTS.map((label, i) => {
-            const img = heroLive[i];
-            return (
-              <figure key={label} className={img ? '' : 'fallback'}>
-                <img src={img?.image_url || FALLBACK_HERO[i]} alt="" loading="lazy" />
-                <figcaption><b>{i + 1}. {label}</b><small>{img ? img.title || 'Tanpa judul' : 'Gambar bawaan'}</small></figcaption>
-              </figure>
-            );
-          })}
-        </div>
+        LANDING_SECTIONS.map(([section, group]) => (
+          <section key={section} className="cnt-slots" aria-label={group}>
+            <h3>{group}</h3>
+            <div className="cnt-hero-map">
+              {LANDING_SLOTS.filter((s) => s.section === section).map((slot) => {
+                const img = slotRow(rows, section, slot.sort_order);
+                return (
+                  <button type="button" key={slot.label} className="cnt-slot" onClick={() => openSlot(slot)} aria-label={`Ganti foto ${slot.label}`}>
+                    <img src={img?.image_url || slot.fallback} alt="" loading="lazy" />
+                    <span className="cnt-slot-edit"><Pencil size={13} /> Ganti</span>
+                    <span className="cnt-slot-cap"><b>{slot.label}</b><small>{img ? 'Foto dari admin' : 'Foto bawaan'}</small></span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))
       )}
 
       {notice && <div className="auth-alert success" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Tutup"><X size={16} /></button></div>}
@@ -348,7 +361,7 @@ function Settings() {
     const wa = String(vals.wa_number || '').replace(/[\s-]/g, '');
     if (wa && !/^62\d{8,13}$/.test(wa)) return 'Nomor WhatsApp harus diawali 62 dan hanya berisi angka, contoh 6281234567890.';
     for (const k of ['studio_email', 'admin_notify_email']) if (vals[k] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals[k])) return `Format email "${vals[k]}" tidak valid.`;
-    for (const k of ['instagram_url', 'tiktok_url', 'youtube_url']) if (vals[k] && !/^https?:\/\//i.test(vals[k])) return 'Link media sosial harus diawali https://';
+    for (const k of ['instagram_url', 'instagram_studio_url', 'tiktok_url', 'youtube_url']) if (vals[k] && !/^https?:\/\//i.test(vals[k])) return 'Link media sosial harus diawali https://';
     for (const k of ['refund_full_days', 'settlement_due_days']) if (vals[k] !== '' && !(Number(vals[k]) >= 0)) return 'Jumlah hari harus angka 0 atau lebih.';
     return '';
   };

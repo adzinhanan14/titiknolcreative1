@@ -3,6 +3,7 @@ do $t$
 declare c uuid; a uuid; long uuid; short uuid; d date; s08 uuid; s10 uuid; s12 uuid; s18 uuid; b public.bookings; n int; hit boolean;
 begin
   begin
+    update public.site_settings set value = '1' where key = 'slot_capacity';  -- aturan lama: satu pesanan per jam
     select id into c from public.profiles where role = 'customer' and is_active and coalesce(phone,'') <> '' limit 1;
     select id into a from public.profiles where role = 'admin' and is_active limit 1;
     select id into long from public.service_packages where name = 'Wedding Villa';
@@ -18,7 +19,7 @@ begin
 
     b := public.create_booking(long, s08, 'uji', null, 'dp', '09:30');
     assert b.start_time = '09:30' and b.slot_id = s08 and cardinality(b.slot_ids) = 5, '09.30-17.30 menyentuh 5 slot';
-    hit := false; begin perform public.create_booking(short, s10, null, null, 'dp', '11:15'); exception when raise_exception then hit := sqlerrm like 'Jadwal sudah terisi%'; end;
+    hit := false; begin perform public.create_booking(short, s10, null, null, 'dp', '11:15'); exception when raise_exception then hit := sqlerrm like 'Jadwal sudah penuh%'; end;
     assert hit, 'jam di tengah sesi lain harus tertolak';
     perform public.create_booking(short, s18, null, null, 'dp', '19:30');
     hit := false; begin perform public.create_booking(short, s18, null, null, 'dp', '18:00'); exception when raise_exception then hit := true; end;

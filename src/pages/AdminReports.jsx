@@ -4,7 +4,8 @@ import {
   Download, Loader2, X, FileText, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Minus, Inbox, CalendarDays, Receipt,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { fetchMonthlyReport, rupiah, fmtDate, hhmm, todayJakarta, STATUS_LABEL } from "../lib/api";
+import { useSettings } from "../lib/useSettings";
+import { slotCapacity, fetchMonthlyReport, rupiah, fmtDate, hhmm, todayJakarta, STATUS_LABEL } from "../lib/api";
 
 const TYPE_LABEL = { full: "Bayar penuh", dp: "DP 50%", settlement: "Pelunasan" };
 const METHOD_LABEL = { va: "Virtual Account", qris: "QRIS", ewallet: "E-wallet", gopay: "GoPay", shopeepay: "ShopeePay", bank_transfer: "Transfer bank", credit_card: "Kartu kredit", manual: "Manual" };
@@ -17,13 +18,15 @@ const shift = ({ y, m }, d) => { const t = y * 12 + (m - 1) + d; return { y: Mat
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : n >= 1e3 ? `${Math.round(n / 1e3)} rb` : String(n));
 
 // Ringkasan satu bulan dari data mentah.
-function summarize(r, ym) {
+function summarize(r, ym, capacity) {
   const live = r.bookings.filter((b) => !DEAD.includes(b.status));
   const paid = r.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
   const refunded = r.payments.filter((p) => p.refund_status === "processed").reduce((s, p) => s + Number(p.refund_amount || 0), 0);
   const value = live.reduce((s, b) => s + Number(b.total_price || 0), 0);
-  const open = r.slots.filter((s) => s.status !== "closed").length;
-  const booked = r.slots.filter((s) => s.status === "booked").length;
+  // Keterisian dihitung per tim: satu slot menampung sebanyak kapasitas.
+  const openSlots = r.slots.filter((s) => s.status !== "closed");
+  const open = openSlots.length * capacity;
+  const booked = openSlots.reduce((n, s) => n + (s.booked_count || 0), 0);
   const days = new Date(ym.y, ym.m, 0).getDate();
   const daily = Array.from({ length: days }, (_, i) => ({ day: i + 1, amount: 0, n: 0 }));
   for (const p of r.payments) if (p.paid_at) { const d = daily[wibDay(p.paid_at) - 1]; if (d) { d.amount += Number(p.amount || 0); d.n += 1; } }
@@ -65,6 +68,7 @@ export default function AdminReports() {
   const [exporting, setExporting] = useState("");
   const [list, setList] = useState("sessions");
   const [hover, setHover] = useState(null);
+  const capacity = slotCapacity(useSettings());
 
   useEffect(() => {
     let alive = true;
@@ -72,11 +76,11 @@ export default function AdminReports() {
     setError("");
     const prev = shift(ym, -1);
     Promise.all([fetchMonthlyReport(ym.m, ym.y), fetchMonthlyReport(prev.m, prev.y)])
-      .then(([cur, old]) => { if (alive) setData({ ym, cur, s: summarize(cur, ym), p: summarize(old, prev) }); })
+      .then(([cur, old]) => { if (alive) setData({ ym, cur, s: summarize(cur, ym, capacity), p: summarize(old, prev, capacity) }); })
       .catch((err) => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [ym.y, ym.m]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ym.y, ym.m, capacity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isThisMonth = ym.y === thisMonth.y && ym.m === thisMonth.m;
   const fileBase = `laporan-titiknol-${ym.y}-${String(ym.m).padStart(2, "0")}`;
@@ -214,7 +218,7 @@ export default function AdminReports() {
             <div className="sch-stat held">
               <span className="sch-stat-label"><i />Okupansi slot</span>
               <b>{s.occ == null ? "—" : `${s.occ}%`}</b>
-              <small>{s.open ? <>{s.booked} dari {s.open} slot terisi {p.occ != null && s.occ != null && <Delta now={s.occ} prev={p.occ} unit="pt" />}</> : "Belum ada slot di bulan ini"}</small>
+              <small>{s.open ? <>{s.booked} dari {s.open} tempat terisi {p.occ != null && s.occ != null && <Delta now={s.occ} prev={p.occ} unit="pt" />}</> : "Belum ada slot di bulan ini"}</small>
             </div>
           </div>
 

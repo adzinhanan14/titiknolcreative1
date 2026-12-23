@@ -11,6 +11,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchServices, fetchPackagesFull, packagesForService, rupiah, wasPrice, durationLabel } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { splitList } from '../lib/format';
+import { servicePhoto, withPackagePhotos } from '../lib/landingPhotos';
 
 export default function Services() {
   return (
@@ -36,14 +37,14 @@ function ServicesContent() {
   }, []);
 
   const sel = services.find((x) => x.id === (qs.get('s') || id));
-  const list = sel ? packagesForService(pkgs, sel.id) : [];
+  const list = sel ? withPackagePhotos(packagesForService(pkgs, sel.id), sel.name) : [];
   useTnReveal(ref, [services.length, sel?.id, list.length]);
 
   const pick = (sid) => {
     setQs({ s: sid }, { replace: true });
     setTimeout(() => scrollTo('#paket'), 120);
   };
-  const heroImg = services.find((x) => x.sample_photo_url)?.sample_photo_url || '/landing/svc-01.jpg';
+  const heroImg = services.find((x) => x.sample_photo_url)?.sample_photo_url || '/landing/svc-03.jpg';
 
   return (
     <div ref={ref}>
@@ -70,7 +71,7 @@ function ServicesContent() {
                   <span className="tn-svc-num">{String(i + 1).padStart(2, '0')}</span>
                   <span className="tn-svc-name tn-serif">{x.name}</span>
                   <span className="tn-svc-desc">{x.description}</span>
-                  <span className="tn-svc-thumb" data-cursor="view"><img src={x.sample_photo_url || `/landing/svc-0${(i % 6) + 1}.jpg`} alt="" loading="lazy" /></span>
+                  <span className="tn-svc-thumb" data-cursor="view"><img src={servicePhoto(x)} alt="" loading="lazy" /></span>
                   <span className="tn-svc-go">{sel?.id === x.id ? 'Dipilih' : 'Lihat paket'}</span>
                 </button>
               </li>
@@ -95,7 +96,7 @@ function ServicesContent() {
                   viewport={{ once: true, amount: 0.25 }}
                   transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: (i % 4) * 0.08 }}
                 >
-                  <div className="tn-pkg-img" data-cursor="view"><img src={p.image_url || `/landing/pkg-0${(i % 4) + 1}.jpg`} alt={`Paket ${p.name}`} loading="lazy" /></div>
+                  <div className="tn-pkg-img" data-cursor="view"><img src={p.img} alt={`Paket ${p.name}`} loading="lazy" /></div>
                   <div className="tn-pkg-body">
                     <h3 className="tn-serif">{p.name}</h3>
                     <p className="tn-pkg-price">{wasPrice(p) && <s className="price-was">{wasPrice(p)}</s>}{rupiah(p.price)}</p>

@@ -12,6 +12,7 @@ import {
   Save,
   Upload,
 } from "lucide-react";
+import { servicePhoto, packagePhoto } from "../lib/landingPhotos";
 import { useAuth } from "../context/AuthContext";
 import {
   fetchAllServices,
@@ -285,7 +286,7 @@ export default function AdminServices() {
                     <>
                       <td>
                         <span className="customer-name" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                          {(item.sample_photo_url || item.image_url) && <img src={item.sample_photo_url || item.image_url} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />}
+                          <img src={servicePhoto(item)} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />
                           {item.name}
                         </span>
                       </td>
@@ -324,7 +325,7 @@ export default function AdminServices() {
                     <>
                       <td>
                         <span className="customer-name" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                          {(item.sample_photo_url || item.image_url) && <img src={item.sample_photo_url || item.image_url} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />}
+                          <img src={packagePhoto(item)} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />
                           {item.name}
                         </span>
                       </td>
@@ -455,6 +456,16 @@ export default function AdminServices() {
                     className="form-input"
                     disabled={saving}
                   />
+                  {!formData.sample_photo_url && editingItem && (
+                    <figure style={{ margin: "10px 0 0" }}>
+                      <img
+                        src={isServiceTab ? servicePhoto({ name: formData.name }) : packagePhoto({ name: formData.name }, 0, editingItem.service?.name)}
+                        alt="Foto bawaan yang sedang tampil di situs"
+                        style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 8 }}
+                      />
+                      <figcaption><small>Foto bawaan yang sedang tampil di situs. Pilih file untuk menggantinya.</small></figcaption>
+                    </figure>
+                  )}
                   {formData.sample_photo_url && (
                     <>
                       <img

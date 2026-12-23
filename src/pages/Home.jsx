@@ -16,16 +16,15 @@ import {
 } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { splitList } from '../lib/format';
+import { landingPhoto, servicePhoto, withPackagePhotos } from '../lib/landingPhotos';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /* ------------------------------------------------------------------
    Beranda sinematik (gelap) mengikuti video referensi.
-   Gambar cadangan dipakai bila data Supabase masih kosong. Semuanya bisa
-   diganti admin:
-   - Konten › Gambar Landing (Hero beranda, urutan 1–4):
-       1 = layar pembuka, 2 = "Cara kami", 3 = "Biasa berakhir di sini", 4 = latar "Paket"
-   - Konten › Foto Beranda & Portofolio: kolase, chapter 01–03, kalimat besar, "Karya sebelumnya"
+   Semua foto bisa diganti admin; foto bawaannya ada di lib/landingPhotos.js:
+   - Konten › Foto beranda: setiap posisi di halaman ini
+   - Konten › Portofolio: lorong galeri dan halaman Portofolio
    - Layanan › foto layanan (panel layanan) dan foto paket (kartu paket)
    ------------------------------------------------------------------ */
 const FALLBACK_POOL = [
@@ -33,13 +32,12 @@ const FALLBACK_POOL = [
   '/landing/work-03.jpg', '/landing/still-03.jpg', '/landing/still-07.jpg', '/landing/work-02.jpg',
   '/landing/still-06.jpg', '/landing/still-05.jpg', '/landing/still-08.jpg', '/landing/still-01.jpg',
 ];
-const FALLBACK_HERO = ['/landing/hero.jpg', '/landing/still-05.jpg', '/landing/still-01.jpg', '/landing/still-08.jpg'];
 const FALLBACK_SERVICES = [
   ['Prewedding', 'Indoor, outdoor, dan konsep custom yang dirancang bersama kalian.'],
   ['Wedding', 'Akad, resepsi, dan dokumentasi lengkap foto dan video.'],
   ['Studio Foto', 'Studio foto Jogja dengan latar dan cahaya yang siap pakai, buka 08:00 - 20:00.'],
   ['Wisuda', 'Sesi kelulusan di studio untuk kamu dan keluarga.'],
-].map(([name, desc], i) => ({ id: null, name, desc, img: `/landing/svc-0${i + 1}.jpg` }));
+].map(([name, desc]) => ({ id: null, name, desc, img: servicePhoto({ name }) }));
 const CHAPTERS = [
   ['Konsep', 'Setiap sesi dimulai dari mendengarkan. Kami menyusun konsep, lokasi, dan suasana yang benar-benar terasa seperti kalian.'],
   ['Cahaya', 'Cahaya dipilih dan diatur dengan sengaja, agar warna kulit, kain, dan ekspresi tampil hangat dan jujur.'],
@@ -52,7 +50,7 @@ const COLLAGE = [
   { x: -40, y: 1, w: 9, r: 2 }, { x: 41, y: -3, w: 10, r: -3 },
 ];
 const MARQUEE = ['prewedding', 'wedding', 'studio foto', 'fotomodel', 'wisuda', 'family'];
-const STATEMENT = 'Sebuah foto harus bercerita sebelum kata-kata diucapkan. Setiap cahaya, warna, dan detail dipertimbangkan.';
+const STATEMENT = 'Ada momen yang hanya datang sekali. Kami menjaganya dalam foto, supaya bisa kalian datangi lagi kapan saja.';
 
 const pad = (n) => String(n + 1).padStart(2, '0');
 
@@ -65,15 +63,15 @@ function Cta({ to, href, children, onClick }) {
 
 /** Beranda: kerangka bersama (header, menu, smooth scroll, footer) + isi beranda. */
 export default function Home() {
-  const [heroImgs, setHeroImgs] = useState([]);
+  const [photos, setPhotos] = useState([]); // baris site_images yang terbit
   return (
-    <TnShell footerImage={heroImgs[0]?.image_url || '/landing/hero.jpg'}>
-      <HomeContent onHeroImages={setHeroImgs} />
+    <TnShell footerImage={landingPhoto(photos, 'hero', 5)}>
+      <HomeContent photos={photos} onPhotos={setPhotos} />
     </TnShell>
   );
 }
 
-function HomeContent({ onHeroImages }) {
+function HomeContent({ photos, onPhotos }) {
   const { reduce, scrollTo: scrollToTarget } = useTn();
   const root = useRef(null);
   const [ti, setTi] = useState(0);
@@ -81,20 +79,19 @@ function HomeContent({ onHeroImages }) {
   const [services, setServices] = useState([]);
   const [works, setWorks] = useState([]);
   const [testi, setTesti] = useState([]);
-  const [heroImgs, setHeroImgs] = useState([]);
   /* ---------- Data Supabase + realtime ---------- */
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let timer;
     const load = async () => {
       const r = await Promise.allSettled([
-        fetchPackages(), fetchServices(), fetchPortfolio({ limit: 16 }), fetchTestimonials(), fetchSiteImages('hero'),
+        fetchPackages(), fetchServices(), fetchPortfolio({ limit: 16 }), fetchTestimonials(), fetchSiteImages(),
       ]);
       if (r[0].status === 'fulfilled') setPackages(r[0].value);
       if (r[1].status === 'fulfilled') setServices(r[1].value);
       if (r[2].status === 'fulfilled') setWorks(r[2].value);
       if (r[3].status === 'fulfilled') setTesti(r[3].value);
-      if (r[4].status === 'fulfilled') { setHeroImgs(r[4].value); onHeroImages?.(r[4].value); }
+      if (r[4].status === 'fulfilled') onPhotos(r[4].value);
     };
     const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { void load(); }, 120); };
     void load();
@@ -107,16 +104,15 @@ function HomeContent({ onHeroImages }) {
   }, []);
 
   /* ---------- Data turunan ---------- */
-  const heroAt = (i) => heroImgs[i]?.image_url || FALLBACK_HERO[i];
+  const photo = (section, i) => landingPhoto(photos, section, i + 1);
   const featured = [...works.filter((w) => w.is_featured), ...works.filter((w) => !w.is_featured)];
   const pool = featured.length ? featured.map((w) => w.image_url).filter(Boolean) : FALLBACK_POOL;
-  const pick = (i) => pool[i % pool.length];
-  const collage = COLLAGE.map((c, i) => ({ ...c, img: pick(i) }));
-  const chapters = CHAPTERS.map(([title, desc], i) => ({ title, desc, img: pick(i + 2) }));
+  const collage = COLLAGE.map((c, i) => ({ ...c, img: photo('collage', i) }));
+  const chapters = CHAPTERS.map(([title, desc], i) => ({ title, desc, img: photo('chapter', i) }));
   const svcList = services.length
-    ? services.slice(0, 6).map((x, i) => ({ id: x.id, name: x.name, desc: x.description, img: x.sample_photo_url || `/landing/svc-0${(i % 6) + 1}.jpg` }))
+    ? services.slice(0, 6).map((x) => ({ id: x.id, name: x.name, desc: x.description, img: servicePhoto(x) }))
     : FALLBACK_SERVICES;
-  const pkgs = packages.map((p, i) => ({ ...p, img: p.image_url || `/landing/pkg-0${(i % 4) + 1}.jpg` }));
+  const pkgs = withPackagePhotos(packages);
 
   /* ==================================================================
      A. Intro judul hero saat halaman dibuka (smooth scroll diurus TnShell).
@@ -217,7 +213,7 @@ function HomeContent({ onHeroImages }) {
         gsap.fromTo(q('.tn-panel-desc, .tn-panel .tn-cta, .tn-panel-kicker', p), { opacity: 0, y: 20 }, { opacity: 1, y: 0, stagger: 0.08, ease: 'none', scrollTrigger: { trigger: p, start: 'top 45%', end: 'top 10%', scrub: true } });
       });
 
-      /* 7. "Biasa" → foto melintas dari bawah → "Berakhir di Sini" */
+      /* 7. Satu kata → foto melintas dari bawah → judul penuh */
       gsap.timeline({ scrollTrigger: pinStage('.tn-ends', '.tn-ends-pin') })
         .fromTo('.tn-ends-word .tn-c', { opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)', stagger: 0.05, duration: 0.4, ease: 'none' }, 0)
         .fromTo('.tn-ends-media', { yPercent: 115 }, { yPercent: -10, duration: 1.2, ease: 'none' }, 0.3)
@@ -259,8 +255,8 @@ function HomeContent({ onHeroImages }) {
       {/* 1. Hero */}
       <section className="tn-hero" id="home" aria-label="Pembuka">
         <div className="tn-hero-pin">
-          <h1 className="tn-hero-title tn-serif"><Chars lines={['Untuk Kamu yang', 'Menolak Biasa']} /></h1>
-          <div className="tn-hero-media" data-cursor="view"><img src={heroAt(0)} alt="Karya titiknol creative" fetchPriority="high" /></div>
+          <h1 className="tn-hero-title tn-serif"><Chars lines={['Momen Berlalu,', 'Foto Tetap Tinggal']} /></h1>
+          <div className="tn-hero-media" data-cursor="view"><img src={photo('hero', 0)} alt="Karya titiknol creative" fetchPriority="high" /></div>
           <div className="tn-hero-shade" aria-hidden="true" />
           <p className="tn-hero-sub"><span>Studio foto prewedding, wedding, dan potret di Yogyakarta, sejak 2012.</span></p>
         </div>
@@ -273,7 +269,7 @@ function HomeContent({ onHeroImages }) {
           {collage.map((c, i) => (
             <div className="tn-tile" key={i} style={{ '--w': c.w }} aria-hidden="true"><img src={c.img} alt="" loading="lazy" /></div>
           ))}
-          <div className="tn-collage-focus" aria-hidden="true"><img src={heroAt(1)} alt="" loading="lazy" /><span className="tn-focus-shade" /></div>
+          <div className="tn-collage-focus" aria-hidden="true"><img src={photo('hero', 1)} alt="" loading="lazy" /><span className="tn-focus-shade" /></div>
           {/* 3. Cara kami: foto yang membesar menjadi latarnya (transisi menyatu seperti video referensi) */}
           <div className="tn-approach" id="cara" role="group" aria-labelledby="tn-approach-title">
             <h2 className="tn-approach-title tn-serif" id="tn-approach-title"><Chars lines={['Cara Kami', 'di Setiap Sesi']} /></h2>
@@ -324,10 +320,10 @@ function HomeContent({ onHeroImages }) {
       <section className="tn-statement" aria-label="Prinsip kami">
         <p className="tn-statement-text tn-serif"><Words text={STATEMENT} /></p>
         <div className="tn-statement-side">
-          <p>Kami percaya foto yang baik tidak hanya indah dilihat. Foto itu harus membawa kembali rasa yang ada saat momen itu terjadi.</p>
+          <p>Foto yang baik bukan hanya indah dilihat. Ia membawa kembali suasana, suara, dan rasa saat momen itu terjadi.</p>
           <Cta to="/tentang">Tentang kami</Cta>
         </div>
-        <div className="tn-statement-media" data-cursor="view"><img src={pick(5)} alt="Detail karya titiknol creative" loading="lazy" /></div>
+        <div className="tn-statement-media" data-cursor="view"><img src={photo('statement', 0)} alt="Detail karya titiknol creative" loading="lazy" /></div>
       </section>
 
       {/* 6. Panel layanan bertumpuk */}
@@ -348,14 +344,14 @@ function HomeContent({ onHeroImages }) {
         ))}
       </section>
 
-      {/* 7. Biasa → Berakhir di Sini */}
-      <section className="tn-ends" aria-label="Biasa berakhir di sini">
+      {/* 7. Momen → Momen yang Tetap Hidup */}
+      <section className="tn-ends" aria-label="Momen yang tetap hidup">
         <div className="tn-ends-pin">
-          <p className="tn-ends-word tn-serif" aria-hidden="true"><Chars text="Biasa" /></p>
-          <div className="tn-ends-media" aria-hidden="true"><img src={heroAt(2)} alt="" loading="lazy" /></div>
+          <p className="tn-ends-word tn-serif" aria-hidden="true"><Chars text="Momen" /></p>
+          <div className="tn-ends-media" aria-hidden="true"><img src={photo('hero', 2)} alt="" loading="lazy" /></div>
           <div className="tn-ends-copy">
-            <h2 className="tn-ends-title tn-serif"><Chars text="Biasa Berakhir di Sini" /></h2>
-            <p className="tn-ends-sub">Potret yang lahir dari rasa, karakter, dan kepekaan, dibuat untuk kalian yang ingin lebih dari sekadar foto.</p>
+            <h2 className="tn-ends-title tn-serif"><Chars text="Momen yang Tetap Hidup" /></h2>
+            <p className="tn-ends-sub">Tawa, tatapan, dan pelukan di hari itu kami simpan dalam satu foto, siap kalian ceritakan lagi bertahun-tahun kemudian.</p>
           </div>
         </div>
       </section>
@@ -368,7 +364,7 @@ function HomeContent({ onHeroImages }) {
 
       {/* 8a. Karya sebelumnya */}
       <section className="tn-feature" id="karya" aria-labelledby="tn-karya-title">
-        <div className="tn-feature-media" data-cursor="view"><img src={pick(0)} alt="Karya sebelumnya titiknol creative" loading="lazy" /></div>
+        <div className="tn-feature-media" data-cursor="view"><img src={photo('works', 0)} alt="Karya sebelumnya titiknol creative" loading="lazy" /></div>
         <div className="tn-feature-copy">
           <h2 className="tn-feature-title tn-serif" id="tn-karya-title"><Chars text="Karya Sebelumnya" /></h2>
           <p className="tn-feature-sub">Kumpulan sesi prewedding, wedding, dan potret yang lahir dari cerita setiap klien.</p>
@@ -378,7 +374,7 @@ function HomeContent({ onHeroImages }) {
 
       {/* 8b. Paket (alur pembelian tetap: Pilih paket → /book/new?package=) */}
       <section className="tn-feature tn-feature-pkg" id="paket" aria-labelledby="tn-paket-title">
-        <div className="tn-feature-media"><img src={heroAt(3)} alt="Studio titiknol creative" loading="lazy" /></div>
+        <div className="tn-feature-media"><img src={photo('hero', 3)} alt="Studio titiknol creative" loading="lazy" /></div>
         <div className="tn-feature-copy">
           <h2 className="tn-feature-title tn-serif" id="tn-paket-title"><Chars text="Paket Tersedia" /></h2>
           <p className="tn-feature-sub">Harga transparan. Bayar DP 50% untuk mengunci jadwal, sisanya dilunasi sebelum hari sesi.</p>

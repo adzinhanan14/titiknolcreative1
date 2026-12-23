@@ -7,6 +7,8 @@ import { useTn } from '../components/tn/context';
 import useTnReveal from '../components/tn/useTnReveal';
 import Magnet from '../components/reactbits/Magnet';
 import { useSettings } from '../lib/useSettings';
+import StudioMap, { mapsLink } from '../components/tn/StudioMap';
+import { igAccounts, igHandle } from '../lib/social';
 import { waLink } from '../lib/api';
 
 export default function Contact() {
@@ -23,13 +25,13 @@ function ContactContent() {
   const ref = useRef(null);
   useTnReveal(ref, [s.wa_number, s.studio_email, s.studio_address]);
   const wa = s.wa_number ? waLink(s.wa_number, `Halo ${s.studio_name || 'titiknol creative'}, saya tertarik dengan jasa fotografi. Boleh minta info lebih lanjut mengenai paket dan harganya?`) : null;
-  const ig = s.instagram_url || 'https://www.instagram.com/titiknol_creative/';
+  const place = s.maps_query || s.studio_address;
   const rows = [
-    ['Alamat', s.studio_address || 'Yogyakarta, Indonesia', null],
+    ['Alamat', s.studio_address || 'Yogyakarta, Indonesia', place ? mapsLink(place) : null],
     ['Jam operasional', s.open_hours || 'Setiap hari, 08:00 - 20:00', null],
     ['WhatsApp', s.wa_number ? `+${s.wa_number}` : 'Belum diatur', wa],
     ['Email', s.studio_email || 'project.titiknollcreative@gmail.com', `mailto:${s.studio_email || 'project.titiknollcreative@gmail.com'}`],
-    ['Instagram', ig.replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, ''), ig],
+    ...igAccounts(s).map(({ label, href }) => [`Instagram · ${label}`, igHandle(href), href]),
   ];
 
   return (
@@ -67,6 +69,13 @@ function ContactContent() {
           <p className="tn-contact-note">Pembayaran hanya dilakukan lewat sistem (Midtrans). Admin tidak akan meminta transfer manual ke rekening pribadi lewat chat.</p>
         </aside>
       </section>
+
+      {place && (
+        <section className="tn-sec2" aria-labelledby="tn-map-h">
+          <h2 className="tn-serif tn-h2" id="tn-map-h" data-tn-chars><Chars text="Lokasi Studio" /></h2>
+          <StudioMap query={place} />
+        </section>
+      )}
     </div>
   );
 }

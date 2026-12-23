@@ -13,10 +13,12 @@ import {
   CalendarClock,
   MessageCircle,
   MapPin,
+  Users,
   Package,
   Clock,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useSettings } from "../lib/useSettings";
 import StartTime from "../components/StartTime";
 import {
   fetchScheduleSlots,
@@ -34,6 +36,8 @@ import {
   fitStart,
   sessionTime,
   subscribeToTables,
+  saveSettings,
+  slotCapacity,
 } from "../lib/api";
 
 // Tanggal lokal (WIB) sebagai YYYY-MM-DD; toISOString() memakai UTC dan menggeser tanggal.
@@ -46,14 +50,14 @@ const ACTIVE_BOOKING = ["pending", "confirmed", "paid", "completed"];
 const WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const SLOT_STATUS = {
   available: "Tersedia",
-  held: "Ditahan",
-  booked: "Terisi",
+  held: "Penuh, ada yang belum bayar",
+  booked: "Penuh",
   closed: "Ditutup",
 };
 const SLOT_HINT = {
-  available: "Bisa dipesan pelanggan",
-  held: "Menunggu pembayaran pelanggan",
-  booked: "Sudah dibayar (DP/lunas)",
+  available: "Masih ada tim, bisa dipesan pelanggan",
+  held: "Semua tim terpakai, sebagian menunggu pembayaran",
+  booked: "Semua tim terpakai",
   closed: "Ditutup oleh admin",
 };
 const PAY_LABEL = { unpaid: "Belum bayar", partial: "DP dibayar", paid: "Lunas", refunded: "Direfund" };
@@ -73,6 +77,9 @@ export default function AdminSchedule() {
   const [rescheduleBookingData, setRescheduleBookingData] = useState(null);
   const [newSlotId, setNewSlotId] = useState("");
   const [newTime, setNewTime] = useState("");
+  const settings = useSettings();
+  const [capacityDraft, setCapacityDraft] = useState(null); // nilai yang baru disimpan, sebelum pengaturan termuat ulang
+  const capacity = slotCapacity({ slot_capacity: capacityDraft ?? settings.slot_capacity });
   const [generateForm, setGenerateForm] = useState({
     from: "",
     to: "",
@@ -124,10 +131,11 @@ export default function AdminSchedule() {
     return map;
   }, [slots]);
 
-  const bookingBySlot = useMemo(() => {
+  // Satu slot bisa berisi beberapa pesanan (tim berbeda, tempat berbeda).
+  const bookingsBySlot = useMemo(() => {
     const map = {};
     for (const b of bookings) if (b.slot_id && ACTIVE_BOOKING.includes(b.status)) {
-      for (const id of b.slot_ids?.length ? b.slot_ids : [b.slot_id]) map[id] = b; // paket panjang memakai beberapa slot
+      for (const id of b.slot_ids?.length ? b.slot_ids : [b.slot_id]) (map[id] ||= []).push(b); // paket panjang memakai beberapa slot
     }
     return map;
   }, [bookings]);
@@ -136,12 +144,14 @@ export default function AdminSchedule() {
     const c = { total: slots.length, available: 0, held: 0, booked: 0, closed: 0 };
     for (const s of slots) if (c[s.status] !== undefined) c[s.status] += 1;
     const open = c.total - c.closed;
-    c.fill = open ? Math.round(((c.booked + c.held) / open) * 100) : 0;
+    c.places = open * capacity;
+    c.used = slots.reduce((n, s) => n + (s.status === "closed" ? 0 : bookingsBySlot[s.id]?.length || 0), 0);
+    c.fill = c.places ? Math.round((c.used / c.places) * 100) : 0;
     c.revenue = bookings
       .filter((b) => ["confirmed", "paid", "completed"].includes(b.status))
       .reduce((sum, b) => sum + Number(b.total_price || 0), 0);
     return c;
-  }, [slots, bookings]);
+  }, [slots, bookings, bookingsBySlot, capacity]);
 
   const countByStatus = (list) => {
     const c = { available: 0, held: 0, booked: 0, closed: 0 };
@@ -166,12 +176,11 @@ export default function AdminSchedule() {
   };
 
   const setSlotStatus = async (slot, status) => {
-    await updateScheduleSlot(slot.id, { status });
-    setSlots((prev) => prev.map((s) => (s.id === slot.id ? { ...s, status } : s)));
+    const saved = await updateScheduleSlot(slot.id, { status }); // status akhir dihitung server (bisa langsung "penuh")
+    setSlots((prev) => prev.map((s) => (s.id === slot.id ? { ...s, ...saved } : s)));
   };
 
   const handleToggleSlot = async (slot) => {
-    if (slot.status === "booked" || slot.status === "held") return; // slot terisi/ditahan tidak bisa diubah
     setError("");
     try {
       await setSlotStatus(slot, slot.status === "closed" ? "available" : "closed");
@@ -180,8 +189,23 @@ export default function AdminSchedule() {
     }
   };
 
-  const handleBulk = async (list, from, to) => {
-    const targets = list.filter((s) => s.status === from);
+  const handleCapacity = async (value) => {
+    setSaving(true);
+    setError("");
+    try {
+      await saveSettings({ slot_capacity: value });
+      setCapacityDraft(value);
+      await reload();
+      setNotice(`Kapasitas diubah: ${value} pesanan per jam. Berlaku untuk semua jadwal mendatang.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBulk = async (list, to) => {
+    const targets = list.filter((s) => (s.status === "closed") !== (to === "closed"));
     if (!targets.length) return;
     setSaving(true);
     setError("");
@@ -270,10 +294,9 @@ export default function AdminSchedule() {
   const statCards = [
     ["total", "Total slot", stats.total, `${monthName}`],
     ["available", "Tersedia", stats.available, SLOT_HINT.available],
-    ["held", "Ditahan", stats.held, SLOT_HINT.held],
-    ["booked", "Terisi", stats.booked, SLOT_HINT.booked],
+    ["booked", "Penuh", stats.booked + stats.held, SLOT_HINT.booked],
     ["closed", "Ditutup", stats.closed, SLOT_HINT.closed],
-    ["fill", "Keterisian", `${stats.fill}%`, `Nilai pesanan ${rupiah(stats.revenue)}`],
+    ["fill", "Keterisian", `${stats.fill}%`, `${stats.used} dari ${stats.places} tempat · ${rupiah(stats.revenue)}`],
   ];
 
   return (
@@ -295,10 +318,18 @@ export default function AdminSchedule() {
             </div>
             <p className="sch-sub">Klik tanggal untuk melihat detail slot dan pesanan.</p>
           </div>
-          <button className="btn-primary" onClick={() => setShowGenerateModal(true)}>
-            <Plus size={18} />
-            Generate Slot
-          </button>
+          <div className="sch-tools">
+            <label className="sch-cap">
+              <Users size={16} /> Kapasitas per jam
+              <select className="adm-input" value={capacity} onChange={(e) => handleCapacity(e.target.value)} disabled={saving}>
+                {Array.from({ length: 10 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} tim</option>)}
+              </select>
+            </label>
+            <button className="btn-primary" onClick={() => setShowGenerateModal(true)}>
+              <Plus size={18} />
+              Generate Slot
+            </button>
+          </div>
         </div>
 
         {notice && (
@@ -387,12 +418,12 @@ export default function AdminSchedule() {
                       </div>
                       <ul className="calendar-slots">
                         {list.map((slot) => {
-                          const booking = bookingBySlot[slot.id];
+                          const list = bookingsBySlot[slot.id] || [];
                           return (
                             <li key={slot.id} className={`slot-chip ${slot.status}`}>
                               <span className="slot-time">{hhmm(slot.start_time)}</span>
                               <span className="slot-label">
-                                {booking ? booking.customer_name : SLOT_STATUS[slot.status]}
+                                {list.length ? `${list.length}/${capacity} tim` : slot.status === "closed" ? SLOT_STATUS.closed : "Kosong"}
                               </span>
                             </li>
                           );
@@ -431,10 +462,10 @@ export default function AdminSchedule() {
 
             {daySlots.length > 0 && !dayIsPast && (
               <div className="adm-actions">
-                <button className="btn-secondary small" disabled={saving || !dayCount.available} onClick={() => handleBulk(daySlots, "available", "closed")}>
-                  <Lock size={14} /> Tutup semua slot kosong
+                <button className="btn-secondary small" disabled={saving || dayCount.closed === daySlots.length} onClick={() => handleBulk(daySlots, "closed")}>
+                  <Lock size={14} /> Tutup hari ini untuk pesanan baru
                 </button>
-                <button className="btn-secondary small" disabled={saving || !dayCount.closed} onClick={() => handleBulk(daySlots, "closed", "available")}>
+                <button className="btn-secondary small" disabled={saving || !dayCount.closed} onClick={() => handleBulk(daySlots, "available")}>
                   <Unlock size={14} /> Buka semua slot tutup
                 </button>
               </div>
@@ -459,17 +490,16 @@ export default function AdminSchedule() {
             ) : (
               <ul className="sch-list">
                 {daySlots.map((slot) => {
-                  const booking = bookingBySlot[slot.id];
-                  const canEdit = !dayIsPast && (slot.status === "available" || slot.status === "closed");
+                  const list = bookingsBySlot[slot.id] || [];
                   return (
                     <li key={slot.id} className={`sch-item ${slot.status}`}>
                       <div className="sch-item-head">
                         <span className="sch-item-time"><Clock size={14} />{hhmm(slot.start_time)} – {hhmm(slot.end_time)} WIB</span>
-                        <span className={`sch-pill ${slot.status}`}><i />{SLOT_STATUS[slot.status]}</span>
+                        <span className={`sch-pill ${slot.status}`}><i />{list.length}/{capacity} tim · {SLOT_STATUS[slot.status]}</span>
                       </div>
 
-                      {booking ? (
-                        <div className="sch-booking">
+                      {list.length ? list.map((booking) => (
+                        <div className="sch-booking" key={booking.id}>
                           <div className="sch-booking-top">
                             <b>{booking.customer_name}</b>
                             <span className={`status-badge status-${booking.status}`}>{STATUS_LABEL[booking.status] || booking.status}</span>
@@ -495,20 +525,22 @@ export default function AdminSchedule() {
                             )}
                           </div>
                         </div>
-                      ) : (
+                      )) : (
                         <p className="sch-item-hint">
                           {dayIsPast && slot.status === "available" ? "Tidak terpakai" : SLOT_HINT[slot.status]}
                         </p>
                       )}
 
-                      {canEdit && (
+                      {!dayIsPast && (
                         <div className="adm-actions">
                           <button className="btn-secondary small" onClick={() => handleToggleSlot(slot)}>
                             {slot.status === "closed" ? <><Unlock size={14} /> Buka slot</> : <><Lock size={14} /> Tutup slot</>}
                           </button>
-                          <button className="btn-secondary small danger" onClick={() => handleDeleteSlot(slot)}>
-                            <Trash2 size={14} /> Hapus
-                          </button>
+                          {!list.length && (
+                            <button className="btn-secondary small danger" onClick={() => handleDeleteSlot(slot)}>
+                              <Trash2 size={14} /> Hapus
+                            </button>
+                          )}
                         </div>
                       )}
                     </li>

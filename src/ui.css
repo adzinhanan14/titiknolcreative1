@@ -202,6 +202,7 @@
   min-height: 40px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--c-line-2);
   background: transparent; color: var(--c-bone); font: 500 13px var(--f-sans); cursor: pointer; transition: border-color .2s, background .2s, color .2s;
 }
+.bk-left { margin-left: 8px; opacity: .7; font-size: 11px; }
 .bk-chip:hover { border-color: var(--c-bone); }
 .bk-chip.on { background: var(--c-bone); border-color: var(--c-bone); color: var(--c-ink); }
 .bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }

@@ -10,11 +10,11 @@ import { fetchPortfolio } from '../lib/api';
 
 // Contoh tampilan bila portofolio belum diunggah admin (Admin › Konten › Foto Beranda & Portofolio).
 const FALLBACK = [
-  ['Prewedding Heritage', 'Prewedding', '/landing/work-01.jpg'], ['Keluarga', 'Family', '/landing/still-02.jpg'],
-  ['Wedding Adat', 'Wedding', '/landing/work-04.jpg'], ['Potret Studio', 'Studio', '/landing/still-04.jpg'],
-  ['Prewedding Outdoor', 'Prewedding', '/landing/work-03.jpg'], ['Detail', 'Produk', '/landing/still-03.jpg'],
-  ['Wisuda', 'Wisuda', '/landing/still-06.jpg'], ['Resepsi', 'Wedding', '/landing/still-05.jpg'],
-  ['Editorial', 'Studio', '/landing/still-08.jpg'],
+  ['Akad Nikah', 'Wedding', '/landing/work-01.jpg'], ['Keluarga', 'Family', '/landing/still-02.jpg'],
+  ['Pasangan Busana Jawa', 'Prewedding', '/landing/work-04.jpg'], ['Prewedding Prambanan', 'Prewedding', '/landing/still-04.jpg'],
+  ['Prewedding Studio', 'Prewedding', '/landing/work-03.jpg'], ['Prewedding Malam', 'Prewedding', '/landing/still-03.jpg'],
+  ['Wisuda', 'Wisuda', '/landing/still-06.jpg'], ['Foto Rombongan', 'Studio', '/landing/still-05.jpg'],
+  ['Wisuda Keluarga', 'Wisuda', '/landing/still-08.jpg'],
 ].map(([title, category, image_url], i) => ({ id: `contoh-${i}`, title, category, image_url, sample: true }));
 
 export default function Portfolio() {

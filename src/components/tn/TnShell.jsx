@@ -11,6 +11,8 @@ import { motionOff, motionSoft } from '../../lib/motionConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../lib/useSettings';
 import { waLink } from '../../lib/api';
+import { igAccounts, igHandle } from '../../lib/social';
+import StudioMap, { mapsLink } from './StudioMap';
 import './tn-theme.css';
 
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
@@ -22,7 +24,7 @@ const NAV = [
 /**
  * Kerangka bersama semua halaman publik (tema sinematik gelap):
  * header (Instagram + Pesan sesi · logo · Menu), menu overlay plum, ScrollSmoother,
- * kursor kustom, dan footer "Menolak Biasa". Halaman hanya dirender setelah
+ * kursor kustom, dan footer "Abadikan Momen". Halaman hanya dirender setelah
  * ScrollSmoother siap, supaya semua ScrollTrigger di halaman memakai smoother yang benar.
  */
 export default function TnShell({ children, footerImage = '/landing/hero.jpg' }) {
@@ -142,7 +144,7 @@ export default function TnShell({ children, footerImage = '/landing/hero.jpg' })
   }, [menuOpen, reduce]);
 
   const accountLink = user ? (isAdmin ? ['/admin', 'Dashboard admin'] : ['/dashboard', 'Pesanan saya']) : ['/login', 'Masuk'];
-  const igHref = s.instagram_url || 'https://www.instagram.com/titiknol_creative/';
+  const igHref = igAccounts(s)[0].href;
 
   return (
     <TnContext.Provider value={ctxValue}>
@@ -187,7 +189,7 @@ export default function TnShell({ children, footerImage = '/landing/hero.jpg' })
               {ready && (
                 <>
                   {children}
-                  <TnFooter image={footerImage} settings={s} igHref={igHref} reduce={reduce} onTop={() => scrollTo(0)} />
+                  <TnFooter image={footerImage} settings={s} accountLink={accountLink} reduce={reduce} onTop={() => scrollTo(0)} />
                 </>
               )}
             </div>
@@ -200,10 +202,12 @@ export default function TnShell({ children, footerImage = '/landing/hero.jpg' })
   );
 }
 
-/** Penutup "Menolak Biasa" yang sama di semua halaman. */
-function TnFooter({ image, settings: s, igHref, reduce, onTop }) {
+/** Penutup "Abadikan Momen" yang sama di semua halaman. */
+function TnFooter({ image, settings: s, accountLink, reduce, onTop }) {
   const ref = useRef(null);
   const email = s.studio_email || 'project.titiknollcreative@gmail.com';
+  const place = s.maps_query || s.studio_address;
+  const social = [['TikTok', s.tiktok_url], ['YouTube', s.youtube_url]].filter(([, href]) => href);
   const waHref = s.wa_number ? waLink(s.wa_number, `Halo ${s.studio_name || 'titiknol creative'}, saya mau tanya info pricelist.`) : null;
   useEffect(() => {
     const el = ref.current;
@@ -223,16 +227,48 @@ function TnFooter({ image, settings: s, igHref, reduce, onTop }) {
   return (
     <footer className="tn-footer" id="kontak-footer" ref={ref} aria-labelledby="tn-footer-title">
       <p className="tn-kicker">Siap memulai cerita kalian?</p>
-      <h2 className="tn-footer-title tn-serif" id="tn-footer-title"><Chars lines={['Menolak', 'Biasa']} /></h2>
+      <h2 className="tn-footer-title tn-serif" id="tn-footer-title"><Chars lines={['Abadikan', 'Momen Kalian']} /></h2>
       <Magnet padding={70} magnetStrength={3} respectReducedMotion={reduce} wrapperClassName="tn-magnet">
         <Link className="tn-btn tn-btn-plum" to="/book/new">Pesan sesi sekarang</Link>
       </Magnet>
       <div className="tn-footer-media" aria-hidden="true"><img src={image} alt="" loading="lazy" /></div>
+      <div className="tn-footer-place">
+        <StudioMap query={place} />
+        <div className="tn-footer-studio">
+          <h3>Studio kami</h3>
+          <p>{s.studio_address || 'Yogyakarta, Indonesia'}</p>
+          <p className="tn-footer-hours">{s.open_hours || 'Setiap hari, 08.00–20.00 WIB'}</p>
+          {place && <a className="tn-cta" href={mapsLink(place)} target="_blank" rel="noopener noreferrer">Petunjuk arah</a>}
+        </div>
+      </div>
       <div className="tn-footer-grid">
-        <div><h3>Email</h3><p><a className="tn-link" href={`mailto:${email}`}>{email}</a></p></div>
-        <div><h3>WhatsApp</h3><p>{waHref ? <a className="tn-link" href={waHref} target="_blank" rel="noopener noreferrer">+{s.wa_number}</a> : <Link className="tn-link" to="/kontak">Hubungi kami</Link>}</p></div>
-        <div><h3>Studio</h3><p>{s.studio_address || 'Yogyakarta, Indonesia'}<br />{s.open_hours || '08:00 - 20:00'}</p></div>
-        <div><h3>Instagram</h3><p><a className="tn-link" href={igHref} target="_blank" rel="noopener noreferrer">{igHref.replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, '')}</a></p></div>
+        <div>
+          <h3>Kontak</h3>
+          <ul>
+            <li>{waHref ? <a className="tn-link" href={waHref} target="_blank" rel="noopener noreferrer">WhatsApp +{s.wa_number}</a> : <Link className="tn-link" to="/kontak">Hubungi kami</Link>}</li>
+            <li><a className="tn-link" href={`mailto:${email}`}>{email}</a></li>
+          </ul>
+        </div>
+        <nav aria-label="Halaman">
+          <h3>Jelajahi</h3>
+          <ul>{NAV.map(([to, label]) => <li key={to}><Link className="tn-link" to={to}>{label}</Link></li>)}</ul>
+        </nav>
+        <div>
+          <h3>Pesanan</h3>
+          <ul>
+            <li><Link className="tn-link" to="/book/new">Pesan sesi</Link></li>
+            <li><Link className="tn-link" to={accountLink[0]}>{accountLink[1]}</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Instagram</h3>
+          <ul>
+            {igAccounts(s).map(({ label, href }) => (
+              <li key={label}><a className="tn-link" href={href} target="_blank" rel="noopener noreferrer">{igHandle(href)}</a><small>{label}</small></li>
+            ))}
+            {social.map(([label, href]) => <li key={label}><a className="tn-link" href={href} target="_blank" rel="noopener noreferrer">{label}</a></li>)}
+          </ul>
+        </div>
       </div>
       <div className="tn-footer-bar">
         <p>© {new Date().getFullYear()} titiknol creative · Est. 2012</p>

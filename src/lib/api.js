@@ -75,7 +75,7 @@ export async function fetchOpenSlots(days = 60) {
   const to = todayJakarta(days);
   const { data, error } = await supabase
     .from("schedule_slots")
-    .select("id,slot_date,start_time,end_time")
+    .select("*") // booked_count = jumlah tim yang sudah terpakai
     .eq("status", "available")
     .gte("slot_date", from)
     .lte("slot_date", to)
@@ -377,7 +377,7 @@ export async function fetchScheduleSlots(filters = {}) {
   need();
   let query = supabase
     .from("schedule_slots")
-    .select("*, booking:bookings(id, booking_code, customer_name, status)")
+    .select("*")
     .order("slot_date")
     .order("start_time");
 
@@ -494,7 +494,7 @@ export async function fetchMonthlyReport(month, year) {
       .gte("paid_at", paidFrom)
       .lt("paid_at", paidTo)
       .order("paid_at"),
-    supabase.from("schedule_slots").select("status").gte("slot_date", startDate).lte("slot_date", endDate),
+    supabase.from("schedule_slots").select("*").gte("slot_date", startDate).lte("slot_date", endDate),
   ]);
   if (bookingsRes.error) throw bookingsRes.error;
   if (paymentsRes.error) throw paymentsRes.error;
@@ -676,7 +676,9 @@ export const packagesForService = (pkgs, serviceId) => pkgs.filter((p) => !p.ser
 /* ================= Gambar landing & grafik pendapatan ================= */
 export async function fetchSiteImages(section) {
   if (!isSupabaseConfigured) return [];
-  const { data } = await supabase.from("site_images").select("id,title,description,image_url").eq("section", section).eq("is_published", true).order("sort_order").order("created_at");
+  let q = supabase.from("site_images").select("id,section,sort_order,title,description,image_url").eq("is_published", true);
+  if (section) q = q.eq("section", section);
+  const { data } = await q.order("sort_order").order("created_at");
   return data || [];
 }
 // group: 'day' | 'week' | 'month'. Mengembalikan baris yang ada; pengisi bucket kosong dilakukan di UI.

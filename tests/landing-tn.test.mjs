@@ -22,7 +22,7 @@ test('alur pembelian tidak berubah: Pilih paket menuju /book/new?package=', () =
 
 test('data beranda dari Supabase dengan realtime dan fallback gambar lokal', () => {
   for (const fn of ['fetchPackages', 'fetchServices', 'fetchPortfolio', 'fetchTestimonials', 'fetchSiteImages', 'subscribeToTables']) assert.ok(home.includes(fn), fn);
-  assert.match(home, /\/landing\/hero\.jpg/);
+  assert.match(home, /landingPhoto\(/);
 });
 
 test('gambar bawaan tersedia di public/landing', async () => {

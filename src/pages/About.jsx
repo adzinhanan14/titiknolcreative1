@@ -8,10 +8,10 @@ import { fetchSiteImages } from '../lib/api';
 
 // Cadangan bila admin belum mengisi "Sudut studio" (Admin › Konten › Gambar Landing).
 const CORNERS = [
-  ['Latar putih & lampu studio', 'Bersih dan terang, cocok untuk wisuda dan potret.', '/landing/svc-03.jpg'],
-  ['Backdrop kertas berwarna', 'Pilihan warna untuk foto yang lebih ceria.', '/landing/still-06.jpg'],
-  ['Latar hitam & dekorasi bunga', 'Suasana lebih dramatis untuk pasangan.', '/landing/still-04.jpg'],
-  ['Ruang tunggu & galeri', 'Tempat santai sebelum dan sesudah sesi.', '/landing/still-02.jpg'],
+  ['Latar putih & lampu studio', 'Bersih dan terang, cocok untuk wisuda dan potret.', '/landing/pkg-03.jpg'],
+  ['Backdrop lukis berwarna', 'Warna lembut untuk potret pasangan.', '/landing/work-03.jpg'],
+  ['Latar hitam & dekorasi bunga', 'Suasana lebih dramatis untuk pasangan.', '/landing/pkg-04.jpg'],
+  ['Studio hitam', 'Luas untuk foto keluarga dan rombongan.', '/landing/still-05.jpg'],
 ];
 const REASONS = [
   ['Katalog & harga terbuka', 'Semua layanan, paket, dan fasilitas bisa dilihat tanpa perlu bertanya lewat chat.'],

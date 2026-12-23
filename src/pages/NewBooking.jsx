@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { splitList } from '../lib/format';
-import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate, startOptions, fitStart, durationLabel, isValidPhone, PHONE_HINT, friendlyError } from '../lib/api';
+import { fetchPackagesFull, fetchServices, packagesForService, fetchOpenSlots, createBooking, savePhone, rupiah, wasPrice, hhmm, fmtDate, startOptions, fitStart, durationLabel, slotCapacity, teamsLeft, isValidPhone, PHONE_HINT, friendlyError } from '../lib/api';
+import { useSettings } from '../lib/useSettings';
 import StartTime from '../components/StartTime';
 
 export default function NewBooking() {
   const { user, profile } = useAuth();
+  const capacity = slotCapacity(useSettings());
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [packages, setPackages] = useState([]);
@@ -61,7 +63,7 @@ export default function NewBooking() {
   const total = pkg ? Number(pkg.price) : 0;
   const pay = scheme === 'dp' ? total / 2 : total;
   const needPhone = !isValidPhone(profile?.phone);
-  const ready = pkg && (!services.length || svcId) && picked && (!needPhone || isValidPhone(phone));
+  const ready = pkg && (!services.length || svcId) && picked && location.trim() && (!needPhone || isValidPhone(phone));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -70,7 +72,7 @@ export default function NewBooking() {
     setError('');
     try {
       if (needPhone) await savePhone(user.id, phone.trim());
-      const b = await createBooking({ packageId: pkgId, slotId: picked.id, startTime: time, location, notes, scheme });
+      const b = await createBooking({ packageId: pkgId, slotId: picked.id, startTime: time, location: location.trim(), notes, scheme });
       nav(`/booking/${b.id}?pay=1`, { replace: true }); // langsung buka pembayaran
     } catch (err) {
       setError(friendlyError(err));
@@ -131,12 +133,16 @@ export default function NewBooking() {
                 <>
                   <h3 className="bk-sub">Pilihan jam cepat</h3>
                   <div className="bk-chips" role="group" aria-label="Pilihan jam cepat">
-                    {days.get(date)?.map((s) => (
-                      <button type="button" key={s.id} className={`bk-chip ${time === hhmm(s.start_time) ? 'on' : ''}`} onClick={() => setTime(hhmm(s.start_time))}>
-                        {hhmm(s.start_time)} – {hhmm(s.end_time)}
-                      </button>
-                    ))}
+                    {days.get(date)?.map((s) => {
+                      const left = teamsLeft(slots, s, capacity);
+                      return (
+                        <button type="button" key={s.id} className={`bk-chip ${time === hhmm(s.start_time) ? 'on' : ''}`} onClick={() => setTime(hhmm(s.start_time))}>
+                          {hhmm(s.start_time)} – {hhmm(s.end_time)}{left != null && <small className="bk-left">sisa {left} tim</small>}
+                        </button>
+                      );
+                    })}
                   </div>
+                  {capacity > 1 && <p className="bk-muted">Kami punya beberapa tim, jadi satu jam bisa dipakai lebih dari satu pelanggan di lokasi berbeda.</p>}
                   <h3 className="bk-sub">Atau tentukan jam mulai sendiri</h3>
                   <StartTime slots={slots} date={date} minutes={needMinutes} value={time} onChange={setTime} />
                   {picked && <p className="bk-muted">Sesi kamu: <b>{hhmm(picked.start_time)} – {hhmm(picked.end_time)} WIB</b>{needMinutes ? ` (${durationLabel(needMinutes)})` : ''}</p>}
@@ -155,7 +161,8 @@ export default function NewBooking() {
             </label>
           )}
           <label className="bk-field">Lokasi acara / pemotretan
-            <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Studio, atau alamat lokasi lain" />
+            <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Tulis &quot;Studio&quot;, atau alamat lengkap lokasinya" required />
+            <small>Wajib diisi supaya tim kami datang ke tempat yang benar.</small>
           </label>
           <label className="bk-field">Catatan
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Konsep, jumlah orang, permintaan khusus" />

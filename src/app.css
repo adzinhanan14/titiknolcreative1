@@ -78,6 +78,8 @@
 
 /* Kalender Admin → Jadwal */
 .sch-head{align-items:center;flex-wrap:wrap;gap:16px}
+.sch-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sch-cap{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--c-stone)}.sch-cap .adm-input{width:auto}
 .sch-nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .sch-nav h2{margin:0;text-transform:capitalize}
 .sch-sub{margin:6px 0 0;font-size:12px;color:var(--c-stone)}
@@ -300,13 +302,14 @@
 .cnt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c-accent);margin-left:6px;vertical-align:middle}
 .cnt-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--c-line);border-radius:10px;background:var(--c-ink-2);color:var(--c-stone);font-size:13px;line-height:1.55}
 .cnt-note svg{flex-shrink:0;margin-top:2px;color:var(--c-bone)}.cnt-note p{margin:0}
+.cnt-slots{margin:0 0 18px}.cnt-slots h3{margin:0 0 8px;font-size:13px;color:var(--c-bone)}
 .cnt-hero-map{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.cnt-hero-map figure{margin:0;position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid var(--c-line)}
-.cnt-hero-map img{width:100%;height:100%;object-fit:cover;display:block}
-.cnt-hero-map figure.fallback img{filter:grayscale(1) brightness(.55)}
-.cnt-hero-map figcaption{position:absolute;inset:auto 0 0;padding:22px 10px 8px;background:linear-gradient(transparent,rgb(0 0 0 / .85));display:grid;gap:2px}
-.cnt-hero-map figcaption b{font-size:12px}.cnt-hero-map figcaption small{font-size:11px;color:var(--c-stone)}
-.cnt-hero-map figure.fallback figcaption small{color:var(--c-warn)}
+.cnt-slot{position:relative;aspect-ratio:4/3;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--c-line);background:none;color:var(--c-bone);font:inherit;text-align:left;cursor:pointer}
+.cnt-slot:hover,.cnt-slot:focus-visible{border-color:var(--c-accent-soft)}
+.cnt-slot img{width:100%;height:100%;object-fit:cover;display:block}
+.cnt-slot-cap{position:absolute;inset:auto 0 0;padding:22px 10px 8px;background:linear-gradient(transparent,rgb(0 0 0 / .85));display:grid;gap:2px}
+.cnt-slot-cap b{font-size:12px}.cnt-slot-cap small{font-size:11px;color:var(--c-stone)}
+.cnt-slot-edit{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;background:rgb(0 0 0 / .7);font-size:11px}
 .cnt .bko-toolbar>.btn-primary{display:inline-flex;align-items:center;gap:6px;width:auto;flex-shrink:0}
 .cnt-empty .btn-secondary{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
 .cnt-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}

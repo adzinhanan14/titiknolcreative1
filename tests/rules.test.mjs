@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, startOptions, startRanges } from '../src/lib/rules.js';
+import { durationLabel, fitStart, friendlyError, isPastSession, isValidPhone, sessionTime, slotCapacity, startOptions, startRanges, teamsLeft } from '../src/lib/rules.js';
 
 const day = (times, date = '2027-01-05') => times.map((h) => ({ id: `${date}-${h}`, slot_date: date, start_time: `${String(h).padStart(2, '0')}:00:00`, end_time: `${String(h + 2).padStart(2, '0')}:00:00` }));
 const starts = (list) => list.map((s) => s.start_time.slice(0, 5));
@@ -56,4 +56,15 @@ test('pesan teknis diterjemahkan, pesan server dibiarkan', () => {
   assert.match(friendlyError({ code: 'PGRST116', message: 'x' }), /tidak ditemukan/);
   assert.match(friendlyError(new Error('Failed to send a request to the Edge Function')), /koneksi internet/);
   assert.equal(friendlyError(new Error('Jadwal sudah terisi')), 'Jadwal sudah terisi');
+});
+
+test('sisa tim mengikuti slot tersibuk yang disentuh sesi', () => {
+  const day = (h, booked_count) => ({ id: String(h), slot_date: '2027-01-05', start_time: `${String(h).padStart(2, '0')}:00:00`, end_time: `${String(h + 2).padStart(2, '0')}:00:00`, booked_count });
+  const slots = [day(8, 1), day(10, 3), day(12, 0)];
+  assert.equal(teamsLeft(slots, fitStart(slots, '2027-01-05', '08:00', 60), 4), 3);
+  assert.equal(teamsLeft(slots, fitStart(slots, '2027-01-05', '09:30', 60), 4), 1);
+  assert.equal(teamsLeft(slots, null, 4), null);
+  assert.equal(slotCapacity({ slot_capacity: '10' }), 10);
+  assert.equal(slotCapacity({ slot_capacity: '99' }), 10);
+  assert.equal(slotCapacity({}), 4);
 });

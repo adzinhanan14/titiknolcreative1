@@ -147,7 +147,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-panel-media { position: relative; overflow: hidden; }
 .tn-panel-media img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- 7. Biasa → Berakhir di Sini ---------- */
+/* ---------- 7. Momen yang Tetap Hidup ---------- */
 .tn-ends { position: relative; height: 340vh; }
 .tn-ends-pin { position: relative; height: 100vh; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #221d19 0%, var(--tn-bg) 60%); }
 .tn-ends-word { position: absolute; top: 18vh; left: 0; right: 0; text-align: center; font-size: clamp(4rem, 12vw, 12rem); z-index: 1; }
@@ -203,6 +203,14 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-footer-grid { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; text-align: left; margin-top: 6vh; padding-top: 28px; border-top: 1px solid var(--tn-faint); }
 .tn-footer-grid h3 { font-family: var(--tn-sans); font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--tn-soft); margin-bottom: 8px; }
 .tn-footer-grid p { font-size: 15px; line-height: 1.7; }
+.tn-footer-place { width: 100%; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 4vw; align-items: center; text-align: left; margin-top: 6vh; }
+.tn-footer-place h3 { font-family: var(--tn-sans); font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--tn-soft); margin-bottom: 10px; }
+.tn-footer-studio { display: grid; gap: 8px; justify-items: start; font-size: 16px; line-height: 1.7; }
+.tn-footer-hours { color: var(--tn-soft); font-size: 14px; }
+.tn-map { width: 100%; height: clamp(260px, 38vh, 420px); border-radius: 4px; overflow: hidden; background: var(--tn-bg-deep); }
+.tn-map iframe { display: block; width: 100%; height: 100%; border: 0; }
+.tn-footer-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; }
+.tn-footer-grid small { display: block; font-family: var(--tn-sans); letter-spacing: 0; font-size: 12px; color: var(--tn-soft); }
 .tn-footer-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px 0 0; border-top: 1px solid var(--tn-faint); font-size: 12px; color: var(--tn-soft); }
 
 /* ---------- Kursor ---------- */
@@ -301,6 +309,7 @@ html.tn-smooth { scroll-behavior: auto; }
 
 @media (max-width: 899px) {
   .tn-phero-media { aspect-ratio: 4 / 3; }
+  .tn-footer-place { grid-template-columns: 1fr; }
   .tn-split, .tn-contact-wrap { grid-template-columns: 1fr; gap: 8vh; }
   .tn-home .tn-svc-row { grid-template-columns: 40px minmax(0, 1fr) 84px; gap: 6px 16px; }
   .tn-svc-desc { grid-column: 2; grid-row: 2; }

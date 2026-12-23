@@ -60,6 +60,23 @@ export const fitStart = (slots, date, time, minutes) => {
 /** Pilihan cepat: jam mulai tepat di awal slot yang muat untuk paket. */
 export const startOptions = (slots, minutes) => slots.map((s) => fitStart(slots, s.slot_date, s.start_time, minutes)).filter(Boolean);
 
+/** Jumlah tim (pesanan) yang bisa jalan bersamaan di satu jam. Batasnya sama dengan slot_capacity() di server. */
+export const DEFAULT_CAPACITY = 4;
+export const slotCapacity = (settings) => {
+  const n = parseInt(settings?.slot_capacity, 10);
+  return Number.isNaN(n) ? DEFAULT_CAPACITY : Math.min(10, Math.max(1, n));
+};
+
+/** Sisa tim untuk satu sesi: sisa terkecil dari semua slot yang disentuhnya. null = sisa tidak diketahui. */
+export const teamsLeft = (slots, session, capacity) => {
+  if (!session) return null;
+  const from = toMin(session.start_time), to = toMin(session.end_time);
+  const used = slots
+    .filter((s) => s.slot_date === session.slot_date && toMin(s.start_time) < to && toMin(s.end_time) > from)
+    .map((s) => s.booked_count);
+  return !used.length || used.some((n) => n == null) ? null : Math.max(0, capacity - Math.max(...used));
+};
+
 // "09:30 – 17:30" bila durasi paket diketahui, selain itu jam mulai saja.
 export const sessionTime = (b) => {
   const d = Number(b.package?.duration_minutes) || 0;
