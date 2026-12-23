@@ -60,6 +60,12 @@ const SLOT_HINT = {
   booked: "Semua tim terpakai",
   closed: "Ditutup oleh admin",
 };
+// "Sisa 3 tim" lebih jelas daripada "1/4", yang mudah terbaca seperti "penuh".
+const teamLabel = (slot, used, capacity) => {
+  if (slot.status === "closed") return used ? `Ditutup · ${used} pesanan` : SLOT_STATUS.closed;
+  if (slot.status !== "available") return "Penuh";
+  return used ? `Sisa ${Math.max(0, capacity - used)} tim` : "Kosong";
+};
 const PAY_LABEL = { unpaid: "Belum bayar", partial: "DP dibayar", paid: "Lunas", refunded: "Direfund" };
 
 export default function AdminSchedule() {
@@ -405,8 +411,8 @@ export default function AdminSchedule() {
                     <span className="sch-wd">{WEEKDAYS[(firstDay + i) % 7]}</span>
                     {dateStr === today && <span className="sch-today">Hari ini</span>}
                     {list.length > 0 && (
-                      <span className="sch-free" title="Slot tersedia / total">
-                        {c.available}/{list.length}
+                      <span className="sch-free" title={`${c.available} dari ${list.length} slot masih bisa dipesan`}>
+                        {c.available ? `${c.available} buka` : c.closed === list.length ? "Ditutup" : "Penuh"}
                       </span>
                     )}
                   </div>
@@ -423,7 +429,7 @@ export default function AdminSchedule() {
                             <li key={slot.id} className={`slot-chip ${slot.status}`}>
                               <span className="slot-time">{hhmm(slot.start_time)}</span>
                               <span className="slot-label">
-                                {list.length ? `${list.length}/${capacity} tim` : slot.status === "closed" ? SLOT_STATUS.closed : "Kosong"}
+                                {teamLabel(slot, list.length, capacity)}
                               </span>
                             </li>
                           );
@@ -495,7 +501,7 @@ export default function AdminSchedule() {
                     <li key={slot.id} className={`sch-item ${slot.status}`}>
                       <div className="sch-item-head">
                         <span className="sch-item-time"><Clock size={14} />{hhmm(slot.start_time)} – {hhmm(slot.end_time)} WIB</span>
-                        <span className={`sch-pill ${slot.status}`}><i />{list.length}/{capacity} tim · {SLOT_STATUS[slot.status]}</span>
+                        <span className={`sch-pill ${slot.status}`}><i />{list.length > 0 && slot.status !== "closed" ? `${list.length} pesanan · ` : ""}{teamLabel(slot, list.length, capacity)}</span>
                       </div>
 
                       {list.length ? list.map((booking) => (
