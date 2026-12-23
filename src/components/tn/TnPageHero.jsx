@@ -21,9 +21,10 @@ export default function TnPageHero({ kicker, lines, desc, img, imgAlt = '', chil
       gsap.from(el.querySelectorAll('.tn-phero-kicker, .tn-phero-desc, .tn-phero-extra'), { opacity: 0, y: 14, duration: 1, ease: 'power2.out', stagger: 0.1, delay: 0.7 });
       const media = el.querySelector('.tn-phero-media');
       if (media) {
-        gsap.from(media, { clipPath: 'inset(100% 0% 0% 0%)', duration: 1.4, ease: 'expo.out', delay: 0.4 });
-        gsap.fromTo(media, { width: '84vw', borderRadius: 10 }, {
-          width: '100vw', borderRadius: 0, ease: 'none',
+        gsap.from(media.querySelector('img'), { clipPath: 'inset(100% 0% 0% 0%)', duration: 1.4, ease: 'expo.out', delay: 0.4 });
+        // Melebar lewat clip-path, bukan width: tinggi halaman tetap dan scroll tidak tersendat
+        gsap.fromTo(media, { clipPath: 'inset(0% 8% 0% 8% round 10px)' }, {
+          clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none',
           scrollTrigger: { trigger: media, start: 'top 85%', end: 'top 10%', scrub: true },
         });
         gsap.fromTo(media.querySelector('img'), { scale: 1.2 }, {

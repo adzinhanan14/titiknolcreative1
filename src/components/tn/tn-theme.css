@@ -35,7 +35,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-serif { font-family: var(--tn-serif); font-weight: 400; letter-spacing: 0.01em; line-height: 1.0; }
 .tn-line { display: block; }
 .tn-w { display: inline-block; white-space: nowrap; }
-.tn-c { display: inline-block; will-change: opacity, filter, transform; }
+.tn-c { display: inline-block; }
 .tn-wd { display: inline; }
 .tn-kicker { font-size: 11px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--tn-soft); }
 .tn-muted { color: var(--tn-soft); text-align: center; }
@@ -97,7 +97,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-collage-text { position: relative; z-index: 3; text-align: center; font-size: clamp(2rem, 3.8vw, 3.9rem); padding: 0 var(--tn-gutter); text-shadow: 0 2px 30px rgb(var(--c-ink-rgb) / 0.8); }
 .tn-tile { position: absolute; left: 50%; top: 50%; z-index: 2; width: max(96px, calc(var(--w) * 1vw)); aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; opacity: 0; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); }
 .tn-tile img { width: 100%; height: 100%; object-fit: cover; }
-.tn-collage-focus { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); width: 20vw; height: 28vh; overflow: hidden; opacity: 0; }
+.tn-collage-focus { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); width: 100vw; height: 100vh; overflow: hidden; opacity: 0; will-change: clip-path, opacity; }
 .tn-collage-focus img { width: 100%; height: 100%; object-fit: cover; }
 .tn-focus-shade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, rgb(var(--c-ink-rgb) / 0.78) 0%, rgb(var(--c-ink-rgb) / 0.2) 55%, rgb(var(--c-ink-rgb) / 0.1) 100%), linear-gradient(0deg, rgb(var(--c-ink-rgb) / 0.9) 0%, rgb(var(--c-ink-rgb) / 0) 45%); }
 
@@ -116,7 +116,7 @@ html.tn-smooth { scroll-behavior: auto; }
 /* ---------- 4. Chapter 01–03 ---------- */
 .tn-chapters { position: relative; height: 420vh; }
 .tn-chapters-pin { position: relative; height: 100vh; overflow: hidden; }
-.tn-ch-bg { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(28px) brightness(.5) saturate(.85); transform: scale(1.1); }
+.tn-ch-bg { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(28px) brightness(.5) saturate(.85); transform: scale(1.1); will-change: opacity; }
 .tn-ch-shade { position: absolute; inset: 0; background: linear-gradient(120deg, rgb(var(--c-accent-rgb) / 0.35), rgb(var(--c-ink-rgb) / 0.55)); }
 .tn-ch-cards { position: absolute; left: 18vw; top: 50%; transform: translateY(-50%); width: min(24vw, 360px); aspect-ratio: 4 / 5; z-index: 2; }
 .tn-ch-card { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8); }
@@ -145,7 +145,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-panel-title { font-size: clamp(3rem, 6.4vw, 6.8rem); }
 .tn-panel-desc { font-size: 14px; color: var(--tn-soft); max-width: 42ch; }
 .tn-panel-media { position: relative; overflow: hidden; }
-.tn-panel-media img { width: 100%; height: 100%; object-fit: cover; }
+.tn-panel-media img { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
 
 /* ---------- 7. Momen yang Tetap Hidup ---------- */
 .tn-ends { position: relative; height: 340vh; }
@@ -160,7 +160,7 @@ html.tn-smooth { scroll-behavior: auto; }
 /* ---------- 8. Feature (Karya sebelumnya / Paket) ---------- */
 .tn-feature { position: relative; height: 100vh; min-height: 600px; overflow: hidden; }
 .tn-feature-media { position: absolute; inset: 0; }
-.tn-feature-media img { width: 100%; height: 100%; object-fit: cover; }
+.tn-feature-media img { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
 .tn-feature-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(var(--c-ink-rgb) / 0.92) 0%, rgb(var(--c-ink-rgb) / 0.35) 45%, rgb(var(--c-ink-rgb) / 0.15) 100%); }
 .tn-feature-copy { position: absolute; left: 0; right: 0; bottom: 12vh; z-index: 2; text-align: center; display: grid; gap: 16px; justify-items: center; padding: 0 var(--tn-gutter); }
 .tn-feature-title { font-size: clamp(3rem, 6.6vw, 7rem); }
@@ -237,7 +237,7 @@ html.tn-smooth { scroll-behavior: auto; }
 .tn-phero-copy { display: grid; gap: 18px; justify-items: center; padding: 0 var(--tn-gutter); max-width: 1100px; }
 .tn-phero-title { font-size: clamp(3.2rem, 8vw, 8.4rem); line-height: .98; }
 .tn-phero-desc { font-size: 15px; color: var(--tn-soft); max-width: 54ch; line-height: 1.7; }
-.tn-phero-media { margin-top: 10vh; width: 84vw; aspect-ratio: 21 / 9; overflow: hidden; border-radius: 10px; }
+.tn-phero-media { margin-top: 10vh; width: 100%; aspect-ratio: 21 / 9; overflow: hidden; }
 .tn-phero-media img { width: 100%; height: 100%; object-fit: cover; }
 .tn-phero:not(:has(.tn-phero-media)) { padding-bottom: 4vh; }
 

@@ -136,14 +136,14 @@ function HomeContent({ photos, onPhotos }) {
     const el = root.current;
     if (!el || reduce) return undefined;
     const q = (sel, scope = el) => Array.from(scope.querySelectorAll(sel));
-    const pinStage = (trigger, stage) => ({ trigger, pin: stage, pinSpacing: false, start: 'top top', end: 'bottom bottom', scrub: 0.8, invalidateOnRefresh: true });
+    const pinStage = (trigger, stage) => ({ trigger, pin: stage, pinSpacing: false, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true });
     const charsIn = (scope) => ({ targets: q('.tn-c', scope), from: { opacity: 0, filter: 'blur(12px)' }, to: { opacity: 1, filter: 'blur(0px)', ease: 'none', stagger: 0.02 } });
 
     const ctx = gsap.context(() => {
       /* 1. Hero: foto membesar memenuhi layar, judul larut huruf demi huruf */
       // Target scroll (wadah) dipisah dari target intro (huruf, img, span) agar tidak saling menimpa.
       const heroMedia = () => el.querySelector('.tn-hero-media');
-      gsap.timeline({ scrollTrigger: { ...pinStage('.tn-hero', '.tn-hero-pin'), scrub: true } })
+      gsap.timeline({ scrollTrigger: pinStage('.tn-hero', '.tn-hero-pin') })
         .fromTo('.tn-hero-title', { autoAlpha: 1, filter: 'blur(0px)', yPercent: 0 }, { autoAlpha: 0, filter: 'blur(14px)', yPercent: -25, ease: 'none', duration: 0.3, immediateRender: false }, 0)
         .fromTo('.tn-hero-sub', { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', duration: 0.15, immediateRender: false }, 0)
         .fromTo('.tn-hero-media', { scale: 1, y: 0, borderRadius: 14 }, {
@@ -167,9 +167,11 @@ function HomeContent({ photos, onPhotos }) {
       const gather = 0.4 + tiles.length * 0.22 + 0.6;
       ctl.to(tiles, { x: 0, y: 0, rotate: 0, scale: 0.4, opacity: 0, duration: 0.8, ease: 'power2.in', stagger: 0.03 }, gather)
         .to('.tn-collage-text', { opacity: 0, filter: 'blur(8px)', duration: 0.5 }, gather)
-        .fromTo('.tn-collage-focus', { width: '20vw', height: '28vh', borderRadius: 10, opacity: 0 }, { opacity: 1, duration: 0.3 }, gather + 0.3)
-        .to('.tn-collage-focus', { width: '100vw', height: '100vh', borderRadius: 0, duration: 1, ease: 'power2.inOut' }, gather + 0.5)
-        .to('.tn-collage-focus img', { scale: 1.08, duration: 2.6, ease: 'none' }, gather + 0.5)
+        // Foto membesar lewat clip-path + scale (bukan width/height) supaya tata letak tidak dihitung ulang tiap frame
+        .fromTo('.tn-collage-focus', { opacity: 0 }, { opacity: 1, duration: 0.3 }, gather + 0.3)
+        .fromTo('.tn-collage-focus', { clipPath: 'inset(36% 40% 36% 40% round 10px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 1, ease: 'power2.inOut' }, gather + 0.5)
+        .fromTo('.tn-collage-focus img', { scale: 0.3 }, { scale: 1, duration: 1, ease: 'power2.inOut' }, gather + 0.5)
+        .to('.tn-collage-focus img', { scale: 1.08, duration: 1.6, ease: 'none' }, gather + 1.5)
         .fromTo('.tn-collage-focus .tn-focus-shade', { opacity: 0 }, { opacity: 1, duration: 0.6 }, gather + 1.3)
         .fromTo(q('.tn-approach-title .tn-c'), { opacity: 0, filter: 'blur(12px)' }, { opacity: 1, filter: 'blur(0px)', stagger: 0.03, duration: 0.8, ease: 'none' }, gather + 1.5)
         .fromTo('.tn-approach-bottom', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6 }, gather + 2.1)
@@ -234,13 +236,9 @@ function HomeContent({ photos, onPhotos }) {
       // 9. Penutup dianimasikan oleh TnFooter di kerangka bersama (TnShell).
     }, el);
 
-    const imgs = q('img[loading="lazy"]');
-    const onImg = () => ScrollTrigger.refresh();
-    imgs.forEach((im) => im.addEventListener('load', onImg, { once: true }));
-    return () => {
-      imgs.forEach((im) => im.removeEventListener('load', onImg));
-      ctx.revert();
-    };
+    // Jangan refresh ScrollTrigger tiap foto selesai dimuat: scroll jadi tersendat. Semua bingkai foto sudah
+    // punya ukuran tetap, dan perubahan tinggi halaman sudah dipantau ScrollSmoother.
+    return () => ctx.revert();
   }, [reduce, pool.length, svcList.length, pkgs.length, testi.length]);
 
   /* ---------- Testimoni berganti otomatis ---------- */

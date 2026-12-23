@@ -44,6 +44,13 @@ test('beranda memakai ReactBits dan motion, bukan hanya GSAP', () => {
   assert.match(home, /<motion\.article/);
 });
 
+test('scroll halus: tanpa refresh per foto dan tanpa animasi width/height', async () => {
+  const reveal = await readFile('src/components/tn/useTnReveal.js', 'utf8');
+  const hero = await readFile('src/components/tn/TnPageHero.jsx', 'utf8');
+  for (const src of [home, reveal]) assert.doesNotMatch(src, /ScrollTrigger\.refresh\(/);
+  for (const src of [home, hero]) assert.doesNotMatch(src, /\b(width|height): '\d+v[wh]'/);
+});
+
 test('smooth scroll memakai GSAP ScrollSmoother, bukan Lenis', () => {
   assert.doesNotMatch(home + shell, /lenis/i);
   assert.match(shell, /ScrollSmoother/);

@@ -53,13 +53,8 @@ export default function useTnReveal(ref, deps = []) {
         if (img) gsap.fromTo(img, { scale: 1.25 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: p, start: 'top bottom', end: 'top top', scrub: true } });
       });
     }, el);
-    const imgs = q('img[loading="lazy"]');
-    const onImg = () => ScrollTrigger.refresh();
-    imgs.forEach((im) => im.addEventListener('load', onImg, { once: true }));
-    return () => {
-      imgs.forEach((im) => im.removeEventListener('load', onImg));
-      ctx.revert();
-    };
+    // Perubahan tinggi halaman (mis. foto galeri selesai dimuat) sudah dipantau ScrollSmoother.
+    return () => ctx.revert();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduce, ...deps]);
 }
